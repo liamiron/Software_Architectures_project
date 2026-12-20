@@ -1,0 +1,16 @@
+{
+  "name": "MUNA — Live Art Auctions",
+  "short_name": "MUNA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EDF9F1",
+  "theme_color": "#0C3B2E",
+  "icons": [
+    {
+      "src": "/muna-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
