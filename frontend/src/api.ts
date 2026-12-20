@@ -103,3 +103,52 @@ export function buildAuctionWebSocketUrl(auctionId: string): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws/auctions/${encodeURIComponent(auctionId)}`;
 }
+
+export interface PaymentRecord {
+  paymentId: string;
+  auctionId: string;
+  winnerId: string | null;
+  amount: number;
+  reservePrice: number;
+  reserveMet: boolean;
+  status: 'PENDING_CHECKOUT' | 'NOT_REQUIRED' | 'COMPLETED' | 'FAILED';
+  paymentMethod: string | null;
+  providerReference: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface PaymentAuditRecord {
+  auditId: string;
+  paymentId: string;
+  auctionId: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actor: string;
+  detail: string;
+  recordedAtUtc: string;
+}
+
+export async function fetchPayment(auctionId: string): Promise<PaymentRecord> {
+  const res = await fetch(`/api/payments/auction/${encodeURIComponent(auctionId)}`);
+  return parseJsonOrThrow<PaymentRecord>(res);
+}
+
+export async function confirmPayment(
+  auctionId: string,
+  buyerId: string,
+  paymentMethod: string,
+): Promise<PaymentRecord> {
+  const res = await fetch(`/api/payments/${encodeURIComponent(auctionId)}/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ buyerId, paymentMethod }),
+  });
+  return parseJsonOrThrow<PaymentRecord>(res);
+}
+
+export async function fetchPaymentAudit(auctionId: string): Promise<PaymentAuditRecord[]> {
+  const res = await fetch(`/api/payments/auction/${encodeURIComponent(auctionId)}/audit`);
+  return parseJsonOrThrow<PaymentAuditRecord[]>(res);
+}

@@ -12,7 +12,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M3 | Reliable events (outbox, DLQ) & fault-tolerant closing | ✅ Done |
 | M4 | Stateless real-time broadcast (Redis Pub/Sub) | ✅ Done |
 | M5 | Walking UI (Accessible React Live Auction Room — MUNA) | ✅ Done |
-| M6 | Payment service (idempotent, append-only audit) + UI status | ⏳ Planned |
+| M6 | Payment service (idempotent, append-only audit) + UI status | ✅ Done |
 | M7 | Notification service (< 1 s alerts, Mailpit) + UI alerts | ⏳ Planned |
 | M8 | Catalog service (MinIO, read cache, watchlist) + full UI & gateway | ⏳ Planned |
 | M9 | Anti-sniping / soft-close countdown extension (3-second rule) | ⏳ Planned |
@@ -68,6 +68,16 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] Live Auction Room: server-UTC-synced countdown, live WebSocket price/closing updates, quick-bid buttons, chronological bid history, one-click test auction creation & shareable `?auction=<uuid>` room link
 - [x] Multi-stage `frontend/Dockerfile` (`node:22-alpine` → `nginx:1.27-alpine`) added to `docker-compose.yml` (`http://localhost:3000`) with WebSocket proxy & CORS alignment
 - [x] Vitest unit tests (`3/3` passed), `scripts/verify-m5.ps1` (`6/6` passed), and full live browser QA pass (`5/5` passed without reloads)
+
+## M6 checklist
+
+- [x] Flyway `V2__payment_schema.sql`: `payments` (`auction_id UNIQUE`) + `payment_audit_log` protected by PostgreSQL `BEFORE UPDATE` / `BEFORE DELETE` triggers
+- [x] Hexagonal layering in `payment-service` + ArchUnit fitness tests (layering, zero cycles, no static mutable state)
+- [x] RabbitMQ durable quorum consumer (`payment.auction.closed` → `auction.events.dlx`) handling `auction.closed` idempotently
+- [x] Local `MockPaymentGateway` with simulated authorization latency (`1200ms`) and deterministic decline simulation (`0002` / `decline`)
+- [x] Gateway `/api/payments/**` routing + MUNA winner `Complete Payment ↗` CTA & single-viewport `PaymentCheckoutView` (mock methods, processing spinner, receipt, decline retry, live audit log)
+- [x] JaCoCo `>= 95%` coverage gate passing (**99.2%** line coverage, **99.26%** instruction coverage)
+- [x] Live end-to-end verification (`scripts/verify-m6.ps1` — 8/8 checks passed across `bidding-service` → RabbitMQ → `payment-service`)
 
 ## Technology register
 

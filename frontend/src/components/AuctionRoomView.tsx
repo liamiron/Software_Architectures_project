@@ -25,6 +25,7 @@ interface AuctionRoomViewProps {
   saved: boolean;
   onToggleSaved: () => void;
   onBackToCatalog: () => void;
+  onOpenCheckout: () => void;
   onStateUpdated: (state: AuctionState) => void;
 }
 
@@ -35,6 +36,7 @@ export function AuctionRoomView({
   saved,
   onToggleSaved,
   onBackToCatalog,
+  onOpenCheckout,
   onStateUpdated,
 }: AuctionRoomViewProps) {
   const [auction, setAuction] = useState<AuctionState | null>(null);
@@ -270,46 +272,66 @@ export function AuctionRoomView({
             </div>
 
             <div className="bid-card-light">
-              <div className="quick-row" role="group" aria-label="One-tap quick bid increments">
-                {[50, 100, 250].map((inc) => (
+              {isClosed && isLeading && reserveMet ? (
+                <div className="winner-checkout-box">
+                  <p className="winner-checkout-text">
+                    Congratulations! You won this artwork for {formatMoney(currentPrice)}.
+                  </p>
                   <button
-                    key={inc}
                     type="button"
-                    className="quick-chip"
-                    disabled={isClosed || submitting}
-                    onClick={() =>
-                      submitBidAs(
-                        collectorName.trim() || 'Collector #482',
-                        Number((currentPrice + inc).toFixed(2)),
-                      )
-                    }
+                    className="sell-cta-btn"
+                    onClick={onOpenCheckout}
                   >
-                    +${inc}
+                    <span>Complete Payment</span>
+                    <span className="sell-cta-arrow" aria-hidden="true">
+                      ↗
+                    </span>
                   </button>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <>
+                  <div className="quick-row" role="group" aria-label="One-tap quick bid increments">
+                    {[50, 100, 250].map((inc) => (
+                      <button
+                        key={inc}
+                        type="button"
+                        className="quick-chip"
+                        disabled={isClosed || submitting}
+                        onClick={() =>
+                          submitBidAs(
+                            collectorName.trim() || 'Collector #482',
+                            Number((currentPrice + inc).toFixed(2)),
+                          )
+                        }
+                      >
+                        +${inc}
+                      </button>
+                    ))}
+                  </div>
 
-              <form className="manual-bid-row" onSubmit={handleFormSubmit}>
-                <input
-                  id="bid-amount-input"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  className="bid-amount-input"
-                  value={bidAmount}
-                  onChange={(e) => setBidAmount(e.target.value)}
-                  disabled={isClosed || submitting}
-                  aria-label="Your bid amount in US dollars"
-                />
-                <button
-                  type="submit"
-                  className="btn-sage bid-submit-btn"
-                  disabled={isClosed || submitting}
-                >
-                  {submitting ? 'Confirming…' : placeLabel}
-                </button>
-              </form>
-              <p className="min-hint">Min next bid: {formatMoney(minNextBid)}</p>
+                  <form className="manual-bid-row" onSubmit={handleFormSubmit}>
+                    <input
+                      id="bid-amount-input"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      className="bid-amount-input"
+                      value={bidAmount}
+                      onChange={(e) => setBidAmount(e.target.value)}
+                      disabled={isClosed || submitting}
+                      aria-label="Your bid amount in US dollars"
+                    />
+                    <button
+                      type="submit"
+                      className="btn-sage bid-submit-btn"
+                      disabled={isClosed || submitting}
+                    >
+                      {submitting ? 'Confirming…' : placeLabel}
+                    </button>
+                  </form>
+                  <p className="min-hint">Min next bid: {formatMoney(minNextBid)}</p>
+                </>
+              )}
 
               {feedback && (
                 <div

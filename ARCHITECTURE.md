@@ -208,3 +208,34 @@ data store and to the broker. No business logic (by design — see the lean plan
 * [frontend/src/time.test.ts](frontend/src/time.test.ts) & [frontend/src/App.test.tsx](frontend/src/App.test.tsx) — Vitest + React Testing Library tests verifying server-UTC offset math, countdown/money formatting, and accessible MUNA rendering (`3/3` passed).
 * [verify-m5.ps1](scripts/verify-m5.ps1) / [verify-m5.sh](scripts/verify-m5.sh) — verify frontend health, MUNA HTML & logo serving, end-to-end Nginx proxy bidding, and network isolation (`frontend` cannot resolve `postgres`).
 * **Manual Browser QA (`http://localhost:3000`):** verified `Live Connected` WebSocket status, live `$100 → $125 → $160` price/history/reserve updates with zero page reloads, `BID_TOO_LOW` error banner, and clean responsive card layout.
+
+---
+
+## Milestone 6 — Payment Service & MUNA Checkout Flow
+
+**Goal:** consume `auction.closed` asynchronously in `payment-service`, enforce strict per-auction idempotency and an immutable append-only audit log in PostgreSQL, simulate payment authorization locally (zero external SaaS), and wire a winner checkout experience into MUNA.
+
+### What was built
+
+| Concern | Implementation |
+|---|---|
+| Schema & append-only enforcement | [V2__payment_schema.sql](services/payment-service/src/main/resources/db/migration/V2__payment_schema.sql) creates `payments` (`auction_id UUID NOT NULL UNIQUE`) and `payment_audit_log` protected by PostgreSQL `BEFORE UPDATE` and `BEFORE DELETE` triggers (`prevent_audit_log_mutation`) that reject any mutation at the database level. |
+| Hexagonal layering | Pure Java `domain` ([Payment.java](services/payment-service/src/main/java/com/artauction/payment/domain/Payment.java), [PaymentAuditEntry.java](services/payment-service/src/main/java/com/artauction/payment/domain/PaymentAuditEntry.java)), transactional orchestration in [PaymentService.java](services/payment-service/src/main/java/com/artauction/payment/application/PaymentService.java), JPA adapters with `PESSIMISTIC_WRITE` row locking ([SpringDataPaymentRepository.java](services/payment-service/src/main/java/com/artauction/payment/infrastructure/persistence/SpringDataPaymentRepository.java)), and REST API ([PaymentController.java](services/payment-service/src/main/java/com/artauction/payment/api/PaymentController.java)). |
+| Event-driven consumer | [PaymentRabbitConfig.java](services/payment-service/src/main/java/com/artauction/payment/infrastructure/messaging/PaymentRabbitConfig.java) declares the durable quorum queue `payment.auction.closed` bound to `auction.events` (`auction.closed`) with DLX routing to `auction.events.dlx`; [AuctionClosedListener.java](services/payment-service/src/main/java/com/artauction/payment/infrastructure/messaging/AuctionClosedListener.java) initiates checkout idempotently. |
+| Local mock payment provider | [MockPaymentGateway.java](services/payment-service/src/main/java/com/artauction/payment/infrastructure/gateway/MockPaymentGateway.java) simulates realistic authorization latency (`1200ms` default) and deterministic decline testing (`0002` / `decline`) with zero external dependencies. |
+| Gateway & MUNA Checkout UI | [api-gateway application.yml](services/api-gateway/src/main/resources/application.yml) routes `/api/payments/**` to `payment-service`; [AuctionRoomView.tsx](frontend/src/components/AuctionRoomView.tsx) surfaces `Complete Payment ↗` to the winning collector on auction close; [PaymentCheckoutView.tsx](frontend/src/components/PaymentCheckoutView.tsx) provides mock payment method selection, live processing spinner, decline retry, confirmed receipt, and live append-only audit trail. |
+
+### Tests & fitness functions
+
+* [ModularityArchitectureTest.java](services/payment-service/src/test/java/com/artauction/payment/ModularityArchitectureTest.java) — ArchUnit layering, zero cycles, and statelessness rules.
+* [PaymentDomainAndGatewayTest.java](services/payment-service/src/test/java/com/artauction/payment/infrastructure/gateway/PaymentDomainAndGatewayTest.java) — unit tests for domain state transitions and mock gateway approval/decline simulation.
+* [PaymentIntegrationTest.java](services/payment-service/src/test/java/com/artauction/payment/PaymentIntegrationTest.java) — real PostgreSQL + RabbitMQ Testcontainers proof of duplicate `auction.closed` idempotency, decline → retry → approval → repeat-confirm no-double-charge idempotency, reserve-not-met `NOT_REQUIRED`, and PostgreSQL trigger rejection of `UPDATE`/`DELETE` on `payment_audit_log`.
+* **Coverage gate:** [payment-service/build.gradle](services/payment-service/build.gradle) enforces `>= 95%` line coverage (achieved: **99.2%** line coverage, **99.26%** instruction coverage, **90.62%** branch coverage).
+* **End-to-end:** [verify-m6.ps1](scripts/verify-m6.ps1) / [verify-m6.sh](scripts/verify-m6.sh) verify the full live chain from `bidding-service` automatic closing → RabbitMQ `auction.closed` → `payment-service` checkout → decline → retry → idempotent confirm → PostgreSQL audit trigger enforcement.
+
+### ADRs (Milestone 6)
+
+**ADR-015: Database-Enforced Append-Only Audit Log + Unique `auction_id` Idempotency**
+* *Context:* `AGENTS.md` guardrail 6 requires idempotent payments (no double-charge on duplicate events or retries) and an immutable append-only audit log.
+* *Decision:* enforce uniqueness on `payments.auction_id` combined with `SELECT ... FOR UPDATE` inside `PaymentService`, and enforce audit immutability with PostgreSQL `BEFORE UPDATE` / `BEFORE DELETE` triggers on `payment_audit_log`.
+* *Trade-off:* a failed payment attempt cannot be silently overwritten in the audit log—every retry appends a new row (`PENDING_CHECKOUT → FAILED → COMPLETED`), giving full financial traceability at negligible storage cost.
