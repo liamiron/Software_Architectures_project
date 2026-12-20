@@ -38,6 +38,7 @@ export interface AuctionRealtimeUpdate {
 }
 
 export interface SeedAuctionPayload {
+  auctionId?: string;
   artistId: string;
   startingPrice: number;
   reservePrice: number;

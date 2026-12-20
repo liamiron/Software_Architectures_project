@@ -122,7 +122,7 @@ flowchart LR
 |---|---|
 | 8.1 | Add MinIO; `POST /api/artworks` multipart upload → object storage, metadata/URL in DB |
 | 8.2 | `POST /api/auctions` + outbox → `auction.created`; `bidding-service` consumes it (replaces M2 seeding endpoint) |
-| 8.3 | `GET /api/auctions` filtering + Redis read cache, invalidated on `bid.placed` / `auction.closed` |
+| 8.3 | `GET /api/auctions` server-side filtering (style, price, closing time, **and active/OPEN-only filtering** so closed/expired auctions are never returned to the UI—removing temporary client-side filtering & initial-load flash) + Redis read cache, invalidated on `bid.placed` / `auction.closed` |
 | 8.4 | Watchlist endpoints; tests, ArchUnit, coverage |
 | 8.5 | Full React UI (browse/filter catalog, artwork upload, watchlist) + gateway simple token auth & Redis rate limiter |
 

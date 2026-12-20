@@ -1,13 +1,24 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
-describe('MUNA App', () => {
-  it('renders MUNA branding, accessible bidder input, and create-room controls', () => {
+describe('MUNA Gallery App', () => {
+  it('renders the minimal MUNA catalog with logo, featured lot, and live lots', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: async () => JSON.stringify({ code: 'AUCTION_NOT_FOUND', detail: 'Not found' }),
+      }),
+    );
+
     render(<App />);
-    expect(screen.getByAltText('MUNA Art Auctions')).toBeInTheDocument();
-    expect(screen.getByText('Welcome to MUNA')).toBeInTheDocument();
-    expect(screen.getByLabelText('Your bidder name')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create Test Auction' })).toBeInTheDocument();
+    expect(screen.getByAltText('MUNA')).toBeInTheDocument();
+    expect(screen.queryByText('Direct-to-Collector Gallery')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unified Clock')).not.toBeInTheDocument();
+    expect(screen.getByText('Solstice Over Ochre Hills')).toBeInTheDocument();
+    expect(screen.getByText('More Live Lots')).toBeInTheDocument();
+    expect(screen.getByText('Morning Harbor Mist')).toBeInTheDocument();
   });
 });
