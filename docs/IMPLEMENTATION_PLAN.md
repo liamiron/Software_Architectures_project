@@ -24,9 +24,10 @@ flowchart LR
     M5 --> M6["M6 Payment service + UI"]
     M5 --> M7["M7 Notification service + UI"]
     M5 --> M8["M8 Catalog service + Full UI & Gateway"]
-    M6 --> M9["M9 K8s, load test, final report"]
+    M6 --> M9["M9 Anti-sniping (3s soft-close)"]
     M7 --> M9
     M8 --> M9
+    M9 --> M10["M10 K8s, load test, final report"]
 ```
 
 | # | Milestone | Infra introduced | Main characteristics proven |
@@ -39,7 +40,8 @@ flowchart LR
 | M6 | Payment service + UI status | Mock payment provider | Idempotency, auditability (≥ 95 %) |
 | M7 | Notification service + UI alerts | Local mail mock (Mailpit) | Async alerts < 1 s |
 | M8 | Catalog service + full UI & gateway | Object storage (MinIO), Redis cache | Scalability, browsing < 500 ms, auth & rate limiting |
-| M9 | Kubernetes, load testing, final report | k6, local K8s | Elasticity (HPA), failover < 10 s, coverage gates |
+| M9 | Anti-sniping / Soft-close (3s rule) | – | Fair last-second bidding, UTC atomicity, live countdown sync |
+| M10 | Kubernetes, load testing, final report | k6, local K8s | Elasticity (HPA), failover < 10 s, coverage gates |
 
 ---
 
@@ -124,14 +126,24 @@ flowchart LR
 | 8.4 | Watchlist endpoints; tests, ArchUnit, coverage |
 | 8.5 | Full React UI (browse/filter catalog, artwork upload, watchlist) + gateway simple token auth & Redis rate limiter |
 
-## M9 — Kubernetes, Load Testing & Final Report
+## M9 — Anti-Sniping / Soft-Close Countdown Extension (3-Second Rule)
+
+**Goal:** ensure fair last-second bidding by guaranteeing at least 3 seconds remain on the auction clock whenever a valid bid is accepted in the final 3 seconds.
 
 | Stage | Work |
 |---|---|
-| 9.1 | `k8s/` manifests: Deployments (≥ 2 replicas), probes, Services, HPA for `bidding-service` |
-| 9.2 | k6 last-60-seconds spike test (2,000 users, 500 bids/s) with p95/p99 thresholds |
-| 9.3 | Aggregated coverage gate (`>= 85 %` overall), failover demo (`< 10 s`) |
-| 9.4 | Final `ARCHITECTURE.md`: requirement → code mapping, all ADRs |
+| 9.1 | Domain rule in `bidding-service` (`Auction.placeBid`): if a valid bid is accepted with `endTimeUtc - serverNowUtc < 3s` (configurable minimum window), atomically extend `endTimeUtc = serverNowUtc + 3s` inside the existing `SELECT ... FOR UPDATE` transaction |
+| 9.2 | Real-time & event propagation: broadcast updated `endTimeUtc` over Redis Pub/Sub → WebSocket (`BID_PLACED`), publish `auction.extended` (or include `endTimeUtc` in `bid.placed`) so `catalog-service` stays in sync, and reflect the live extension cleanly in the MUNA countdown UI |
+| 9.3 | Unit & concurrency tests: prove simultaneous last-3-second bids extend `endTimeUtc` atomically without racing or deadlocking with `AuctionClosingService`, while maintaining `>= 95 %` JaCoCo coverage |
+
+## M10 — Kubernetes, Load Testing & Final Report
+
+| Stage | Work |
+|---|---|
+| 10.1 | `k8s/` manifests: Deployments (≥ 2 replicas), probes, Services, HPA for `bidding-service` |
+| 10.2 | k6 last-60-seconds spike test (2,000 users, 500 bids/s) with p95/p99 thresholds |
+| 10.3 | Aggregated coverage gate (`>= 85 %` overall), failover demo (`< 10 s`) |
+| 10.4 | Final `ARCHITECTURE.md`: requirement → code mapping, all ADRs |
 
 ---
 

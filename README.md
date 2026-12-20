@@ -15,6 +15,7 @@ docker compose down -v                   # stop and delete local data
 
 | URL | What |
 |---|---|
+| http://localhost:3000 | **MUNA** Live Art Auction web app (React UI) |
 | http://localhost:8080/actuator/health | API gateway health |
 | http://localhost:8080/health/{catalog,bidding,notification,payment} | Service health (DB + broker) via gateway |
 | http://localhost:8082/swagger-ui/index.html | Bidding Service Swagger UI (direct — includes dev auction seeding) |

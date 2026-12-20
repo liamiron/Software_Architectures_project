@@ -11,11 +11,12 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M2 | Bidding core (synchronous, concurrency-safe) + Swagger UI | ✅ Done |
 | M3 | Reliable events (outbox, DLQ) & fault-tolerant closing | ✅ Done |
 | M4 | Stateless real-time broadcast (Redis Pub/Sub) | ✅ Done |
-| M5 | Walking UI (Accessible React Live Auction Room) | ⏳ Planned |
+| M5 | Walking UI (Accessible React Live Auction Room — MUNA) | ✅ Done |
 | M6 | Payment service (idempotent, append-only audit) + UI status | ⏳ Planned |
 | M7 | Notification service (< 1 s alerts, Mailpit) + UI alerts | ⏳ Planned |
 | M8 | Catalog service (MinIO, read cache, watchlist) + full UI & gateway | ⏳ Planned |
-| M9 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
+| M9 | Anti-sniping / soft-close countdown extension (3-second rule) | ⏳ Planned |
+| M10 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
 
 ## M1 checklist
 
@@ -60,6 +61,14 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] JaCoCo `>= 95%` coverage gate passing (**100%** line coverage, **99.96%** instruction coverage)
 - [x] Live Docker Compose verification (`scripts/verify-m4.ps1` — 8/8 checks passed)
 
+## M5 checklist
+
+- [x] **MUNA** React 19 + Vite + TypeScript web app in `frontend/` using the user-provided MUNA logo and botanical/gold/ochre/mint palette (`#0C3B2E`, `#6D9773`, `#B46617`, `#FFBA00`, `#EBF9F0`)
+- [x] Offline-bundled expressive calligraphy/display typography (`@fontsource/fraunces`) + high-legibility UI font (`@fontsource/plus-jakarta-sans`), WCAG AAA contrast, large touch targets, `aria-live` announcements
+- [x] Live Auction Room: server-UTC-synced countdown, live WebSocket price/closing updates, quick-bid buttons, chronological bid history, one-click test auction creation & shareable `?auction=<uuid>` room link
+- [x] Multi-stage `frontend/Dockerfile` (`node:22-alpine` → `nginx:1.27-alpine`) added to `docker-compose.yml` (`http://localhost:3000`) with WebSocket proxy & CORS alignment
+- [x] Vitest unit tests (`3/3` passed), `scripts/verify-m5.ps1` (`6/6` passed), and full live browser QA pass (`5/5` passed without reloads)
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -74,8 +83,9 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Pub/Sub + read cache | Redis 7.2 (alpine) | M4 | Stateless WebSocket fan-out across replicas; catalog cache in M8 |
 | Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M8 | S3-compatible local image storage |
 | Email mock | Mailpit (planned) | M7 | Local SMTP sink, no external mail server |
-| Load testing | k6 (planned) | M9 | Scriptable spike tests with p95/p99 thresholds |
+| Load testing | k6 (planned) | M10 | Scriptable spike tests with p95/p99 thresholds |
 | Architecture tests | ArchUnit 1.4.0 | M2 | Layering, no-cycle, and statelessness fitness functions |
 | Coverage | JaCoCo 0.8.12 | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |
 | API Docs / Manual UI | springdoc-openapi 3.3.0 (Swagger UI) | M2 | Interactive browser testing for backend APIs |
 | Distributed scheduler lock | ShedLock 7.12.0 (PostgreSQL JDBC) | M3 | Coordinates auction closing across stateless replicas |
+| Frontend | React 19, Vite 6, TypeScript, Nginx 1.27, Vitest | M5 | MUNA accessible live auction room with offline-bundled fonts |

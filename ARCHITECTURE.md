@@ -187,3 +187,24 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* viewers need sub-second live price updates across horizontally scaled `bidding-service` replicas, with minimal client complexity for the React UI (M5).
 * *Decision:* expose a raw JSON WebSocket endpoint (`/ws/auctions/{auctionId}`) backed by Redis Pub/Sub (`bidding:auction:*`), sending an authoritative `AUCTION_SNAPSHOT` from PostgreSQL on every connect/reconnect.
 * *Trade-off:* Redis Pub/Sub is fire-and-forget (messages during a brief disconnect are not replayed by Redis), accepted because every reconnect immediately receives `AUCTION_SNAPSHOT` from PostgreSQL and all durable cross-service workflows still flow through RabbitMQ outbox events (M3).
+
+---
+
+## Milestone 5 — Walking UI (MUNA Accessible React Live Auction Room)
+
+**Goal:** deliver an early, youthful yet highly accessible React UI (**MUNA**) wired to the live backend and WebSocket stream so every feature from M5 onward can be tested interactively in the browser.
+
+### What was built
+
+| Concern | Implementation |
+|---|---|
+| MUNA branding & design system | [frontend/src/styles.css](frontend/src/styles.css) + [muna-logo.jpg](frontend/public/muna-logo.jpg): botanical forest green (`#0C3B2E`), sage (`#6D9773`), warm ochre (`#B46617`), marigold gold (`#FFBA00`), and soft mint (`#EBF9F0`), paired with offline-bundled `@fontsource/fraunces` (expressive display serif) and `@fontsource/plus-jakarta-sans` (zero external font CDN dependencies). |
+| Live Auction Room | [frontend/src/App.tsx](frontend/src/App.tsx), [frontend/src/api.ts](frontend/src/api.ts), and [frontend/src/time.ts](frontend/src/time.ts): server-UTC-synced countdown timer, live WebSocket subscription (`AUCTION_SNAPSHOT`, `BID_PLACED`, `AUCTION_CLOSED`), quick-bid buttons (`+$10`, `+$25`, `+$50`), chronological bid history, bidder identity switcher, and shareable `?auction=<uuid>` links for two-tab live testing. |
+| Container & reverse proxy | [frontend/Dockerfile](frontend/Dockerfile) (`node:22-alpine` → `nginx:1.27-alpine`), [frontend/nginx.conf](frontend/nginx.conf) (proxies `/api/**` and `/ws/**` with `$http_host` to `api-gateway:8080`, plus temporary `/dev-seed/auctions` to `bidding-service` until M8), and `frontend` service on port `3000` in [docker-compose.yml](docker-compose.yml). |
+| Gateway CORS | [api-gateway application.yml](services/api-gateway/src/main/resources/application.yml) configures `globalcors` for `http://localhost:3000` so WebSocket upgrades and REST calls pass cleanly. |
+
+### Tests & verification
+
+* [frontend/src/time.test.ts](frontend/src/time.test.ts) & [frontend/src/App.test.tsx](frontend/src/App.test.tsx) — Vitest + React Testing Library tests verifying server-UTC offset math, countdown/money formatting, and accessible MUNA rendering (`3/3` passed).
+* [verify-m5.ps1](scripts/verify-m5.ps1) / [verify-m5.sh](scripts/verify-m5.sh) — verify frontend health, MUNA HTML & logo serving, end-to-end Nginx proxy bidding, and network isolation (`frontend` cannot resolve `postgres`).
+* **Manual Browser QA (`http://localhost:3000`):** verified `Live Connected` WebSocket status, live `$100 → $125 → $160` price/history/reserve updates with zero page reloads, `BID_TOO_LOW` error banner, and clean responsive card layout.

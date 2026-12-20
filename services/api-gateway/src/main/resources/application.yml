@@ -5,6 +5,14 @@ spring:
     gateway:
       server:
         webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:3000"
+                  - "http://127.0.0.1:3000"
+                allowedMethods: "*"
+                allowedHeaders: "*"
           # Milestone 1: health routes only. Business routes (/api/**, WebSockets) arrive in M8.
           routes:
             - id: catalog-health
