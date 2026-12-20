@@ -157,3 +157,33 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* `bidding-service` must remain 100% stateless and run multiple replicas without duplicate closing work or deadlocking against last-second bids.
 * *Decision:* coordinate scheduled closing sweeps across replicas using ShedLock backed by PostgreSQL (`usingDbTime()`), and lock individual expired auction rows with `FOR UPDATE SKIP LOCKED`.
 * *Trade-off:* closing occurs within ~1s of `endTimeUtc` rather than at the exact millisecond (note: late bids are *already* rejected at the exact millisecond by server-side UTC validation in `Auction.placeBid`), in exchange for zero in-memory timers and automatic failover if a replica dies.
+
+---
+
+## Milestone 4 — Stateless Real-Time Broadcast
+
+**Goal:** deliver live auction price and closing updates to all connected viewers across **all** running `bidding-service` replicas while keeping every replica 100% stateless with respect to auction data.
+
+### What was built
+
+| Concern | Implementation |
+|---|---|
+| Redis Pub/Sub infrastructure | [docker-compose.yml](docker-compose.yml) introduces `redis:7.2-alpine` on the `data` network (unreachable from `api-gateway`); [bidding application.yml](services/bidding-service/src/main/resources/application.yml) includes `redis` in `/actuator/health/readiness`. |
+| Domain broadcast contract | [AuctionRealtimeUpdate.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/AuctionRealtimeUpdate.java) (`AUCTION_SNAPSHOT`, `BID_PLACED`, `AUCTION_CLOSED`) and [RealTimeBroadcaster.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/RealTimeBroadcaster.java) keep Redis and WebSocket APIs out of `domain`. |
+| After-commit publishing | [BiddingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/BiddingService.java) and [AuctionClosingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/AuctionClosingService.java) broadcast strictly via `TransactionSynchronization.afterCommit()` so rolled-back or rejected bids never notify viewers. |
+| Redis fan-out & WebSocket | [RedisRealTimeBroadcaster.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/realtime/RedisRealTimeBroadcaster.java) publishes JSON to `bidding:auction:<id>`; [RealtimeWebSocketConfig.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/realtime/RealtimeWebSocketConfig.java) + [RedisPubSubListener.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/realtime/RedisPubSubListener.java) subscribe to `bidding:auction:*` on every replica and fan out to local `/ws/auctions/{auctionId}` sessions via [AuctionWebSocketHandler.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/realtime/AuctionWebSocketHandler.java) (which also sends an authoritative `AUCTION_SNAPSHOT` on connect). |
+| Gateway WebSocket proxy | [api-gateway application.yml](services/api-gateway/src/main/resources/application.yml) proxies `ws://localhost:8080/ws/auctions/**` to `bidding-service`. |
+
+### Tests & fitness functions
+
+* [RealTimeBroadcastIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/RealTimeBroadcastIntegrationTest.java) — boots **two independent** `bidding-service` replicas against real PostgreSQL + RabbitMQ + Redis Testcontainers, connects a WebSocket viewer to **Replica B**, places a bid and closes the auction on **Replica A**, and proves Replica B delivers `AUCTION_SNAPSHOT`, `BID_PLACED`, and `AUCTION_CLOSED` (and zero broadcasts on rejected `409` bids).
+* [RealtimeComponentsUnitTest.java](services/bidding-service/src/test/java/com/artauction/bidding/infrastructure/realtime/RealtimeComponentsUnitTest.java) — tests Redis failure resilience, invalid WebSocket URIs, closed/broken sessions, and unrelated pub/sub channels.
+* **Coverage gate:** `jacocoTestCoverageVerification` (`>= 95%`) passed with **100%** line coverage (540/540), **99.96%** instruction coverage (2377/2378), and **91.84%** branch coverage.
+* **End-to-end:** [verify-m4.ps1](scripts/verify-m4.ps1) / [verify-m4.sh](scripts/verify-m4.sh) verify Redis health, `api-gateway` network isolation from Redis, and live WebSocket `AUCTION_SNAPSHOT` + `BID_PLACED` reception through `ws://localhost:8080/ws/auctions/{id}`.
+
+### ADRs (Milestone 4)
+
+**ADR-014: Raw JSON WebSockets + Redis Pub/Sub Fan-Out over STOMP Broker Relay**
+* *Context:* viewers need sub-second live price updates across horizontally scaled `bidding-service` replicas, with minimal client complexity for the React UI (M5).
+* *Decision:* expose a raw JSON WebSocket endpoint (`/ws/auctions/{auctionId}`) backed by Redis Pub/Sub (`bidding:auction:*`), sending an authoritative `AUCTION_SNAPSHOT` from PostgreSQL on every connect/reconnect.
+* *Trade-off:* Redis Pub/Sub is fire-and-forget (messages during a brief disconnect are not replayed by Redis), accepted because every reconnect immediately receives `AUCTION_SNAPSHOT` from PostgreSQL and all durable cross-service workflows still flow through RabbitMQ outbox events (M3).

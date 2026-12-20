@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.artauction.bidding.domain.Auction;
 import com.artauction.bidding.domain.AuctionNotFoundException;
+import com.artauction.bidding.domain.AuctionRealtimeUpdate;
 import com.artauction.bidding.domain.AuctionRepository;
 import com.artauction.bidding.domain.Bid;
 import com.artauction.bidding.domain.BidPlacedResult;
@@ -16,12 +17,15 @@ import com.artauction.bidding.domain.BiddingEvents;
 import com.artauction.bidding.domain.EventSerializer;
 import com.artauction.bidding.domain.OutboxEvent;
 import com.artauction.bidding.domain.OutboxRepository;
+import com.artauction.bidding.domain.RealTimeBroadcaster;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Core bidding use cases. 100% stateless: all state, concurrency serialization, and
- * transactional outbox entries live in PostgreSQL.
+ * transactional outbox entries live in PostgreSQL; real-time fan-out uses Redis Pub/Sub.
  */
 @Service
 public class BiddingService {
@@ -30,6 +34,7 @@ public class BiddingService {
     private final BidRepository bidRepository;
     private final OutboxRepository outboxRepository;
     private final EventSerializer eventSerializer;
+    private final RealTimeBroadcaster realTimeBroadcaster;
     private final Clock clock;
 
     public BiddingService(
@@ -37,11 +42,13 @@ public class BiddingService {
             BidRepository bidRepository,
             OutboxRepository outboxRepository,
             EventSerializer eventSerializer,
+            RealTimeBroadcaster realTimeBroadcaster,
             Clock clock) {
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
         this.outboxRepository = outboxRepository;
         this.eventSerializer = eventSerializer;
+        this.realTimeBroadcaster = realTimeBroadcaster;
         this.clock = clock;
     }
 
@@ -51,6 +58,7 @@ public class BiddingService {
      *   <li>Acquires an exclusive row lock on the target auction ({@code SELECT ... FOR UPDATE}).</li>
      *   <li>Captures server-side UTC time after acquiring the lock so chronological order matches commit order.</li>
      *   <li>Persists the updated auction, immutable bid, and transactional outbox events atomically.</li>
+     *   <li>Registers an {@code afterCommit} hook to broadcast the update over Redis Pub/Sub.</li>
      * </ol>
      */
     @Transactional
@@ -65,6 +73,9 @@ public class BiddingService {
         bidRepository.save(result.bid());
 
         enqueueBidEvents(result, serverNowUtc);
+
+        AuctionRealtimeUpdate update = AuctionRealtimeUpdate.bidPlaced(auction, result.bid());
+        broadcastAfterCommit(update);
         return result;
     }
 
@@ -81,6 +92,15 @@ public class BiddingService {
             outboxRepository.save(OutboxEvent.pending(
                     bid.auctionId(), BiddingEvents.BID_OUTBID, eventSerializer.toJson(outbidEvent), serverNowUtc));
         }
+    }
+
+    private void broadcastAfterCommit(AuctionRealtimeUpdate update) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realTimeBroadcaster.broadcast(update);
+            }
+        });
     }
 
     @Transactional(readOnly = true)

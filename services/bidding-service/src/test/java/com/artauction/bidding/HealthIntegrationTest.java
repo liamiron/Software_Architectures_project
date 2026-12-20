@@ -43,6 +43,7 @@ class HealthIntegrationTest {
         assertThat((String) JsonPath.read(body, "$.components.db.status")).isEqualTo("UP");
         assertThat((String) JsonPath.read(body, "$.components.db.details.database")).isEqualTo("PostgreSQL");
         assertThat((String) JsonPath.read(body, "$.components.rabbit.status")).isEqualTo("UP");
+        assertThat((String) JsonPath.read(body, "$.components.redis.status")).isEqualTo("UP");
     }
 
     @Test
@@ -51,7 +52,7 @@ class HealthIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         Map<String, Object> components = JsonPath.read(response.body(), "$.components");
-        assertThat(components).containsKeys("db", "rabbit", "readinessState");
+        assertThat(components).containsKeys("db", "rabbit", "redis", "readinessState");
     }
 
     @Test

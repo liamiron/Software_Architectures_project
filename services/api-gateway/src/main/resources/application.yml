@@ -40,6 +40,11 @@ spring:
               uri: ${BIDDING_SERVICE_URL:http://bidding-service:8080}
               predicates:
                 - Path=/swagger-ui.html,/swagger-ui/**,/v3/api-docs,/v3/api-docs/**
+            # Milestone 4: WebSocket route for live auction room updates (stateless Redis fan-out).
+            - id: bidding-ws
+              uri: ${BIDDING_WS_URL:ws://bidding-service:8080}
+              predicates:
+                - Path=/ws/auctions/**
 
 server:
   port: 8080

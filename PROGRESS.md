@@ -10,7 +10,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M1 | Walking skeleton (infra + service skeletons + health) | ✅ Done |
 | M2 | Bidding core (synchronous, concurrency-safe) + Swagger UI | ✅ Done |
 | M3 | Reliable events (outbox, DLQ) & fault-tolerant closing | ✅ Done |
-| M4 | Stateless real-time broadcast (Redis Pub/Sub) | ⏳ Planned |
+| M4 | Stateless real-time broadcast (Redis Pub/Sub) | ✅ Done |
 | M5 | Walking UI (Accessible React Live Auction Room) | ⏳ Planned |
 | M6 | Payment service (idempotent, append-only audit) + UI status | ⏳ Planned |
 | M7 | Notification service (< 1 s alerts, Mailpit) + UI alerts | ⏳ Planned |
@@ -51,6 +51,15 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] JaCoCo `>= 95%` coverage gate passing (**100%** line & instruction coverage, **94.44%** branch coverage)
 - [x] Live Docker Compose verification (`scripts/verify-m2.ps1` 8/8 + `scripts/verify-m3.ps1` 9/9 passed)
 
+## M4 checklist
+
+- [x] Added `redis:7.2-alpine` on the `data` network (isolated from `api-gateway`) and included `redis` in `bidding-service` readiness probe
+- [x] After-commit real-time broadcasting (`BID_PLACED`, `AUCTION_CLOSED`) via Redis Pub/Sub (`bidding:auction:*`)
+- [x] Raw JSON WebSocket endpoint `/ws/auctions/{auctionId}` (with initial `AUCTION_SNAPSHOT` on connect) proxied via `api-gateway`
+- [x] Real 2-replica cross-instance Testcontainers test (bid & close on Replica A → live WebSocket updates on Replica B)
+- [x] JaCoCo `>= 95%` coverage gate passing (**100%** line coverage, **99.96%** instruction coverage)
+- [x] Live Docker Compose verification (`scripts/verify-m4.ps1` — 8/8 checks passed)
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -62,7 +71,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Migrations | Flyway (per service) | M1 | Each service versions and owns its schema |
 | Message broker | RabbitMQ 4.1 (management), quorum queues | M1 | Spec-mandated; durable topic exchange + DLX |
 | Integration testing | Testcontainers 2.x, JUnit 5, AssertJ | M1 | Real containers, no in-memory fakes (guardrail 7) |
-| Pub/Sub + read cache | Redis 7.2 (planned) | M4 | Stateless WebSocket fan-out across replicas; catalog cache |
+| Pub/Sub + read cache | Redis 7.2 (alpine) | M4 | Stateless WebSocket fan-out across replicas; catalog cache in M8 |
 | Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M8 | S3-compatible local image storage |
 | Email mock | Mailpit (planned) | M7 | Local SMTP sink, no external mail server |
 | Load testing | k6 (planned) | M9 | Scriptable spike tests with p95/p99 thresholds |

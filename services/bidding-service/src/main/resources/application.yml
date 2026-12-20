@@ -27,6 +27,11 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+  # --- Real-time Pub/Sub for stateless multi-replica WebSocket fan-out (ADR-003).
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
 
 bidding:
   events:
@@ -56,4 +61,4 @@ management:
         enabled: true             # /actuator/health/liveness and /readiness (Docker + K8s probes)
       group:
         readiness:
-          include: readinessState,db,rabbit
+          include: readinessState,db,rabbit,redis
