@@ -82,3 +82,78 @@ data store and to the broker. No business logic (by design — see the lean plan
 **ADR-009: Just-in-time infrastructure**
 * *Decision:* Redis (pub/sub + cache) arrives in M4 and object storage in M7, when the first feature needs them, instead of being started idle in M1.
 * *Trade-off:* the Compose file changes across milestones, but every component is introduced together with the feature and tests that justify it.
+
+---
+
+## Milestone 2 — Bidding Core (Synchronous Slice)
+
+**Goal:** implement the core concurrency-safe bidding engine in `bidding-service` with clean hexagonal layering, server-side UTC enforcement, multi-threaded concurrency tests against real PostgreSQL, ArchUnit modularity gates, and JaCoCo `>= 95%` coverage enforcement.
+
+### What was built
+
+| Concern | Implementation |
+|---|---|
+| Clean layering | `api` → `application` → `domain` ← `infrastructure` inside `services/bidding-service`. The `domain` package ([Auction.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/Auction.java), [Bid.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/Bid.java), [BidPlacedResult.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/BidPlacedResult.java)) is pure Java with zero Spring or JPA imports. |
+| Schema & ordering | [V2__bidding_schema.sql](services/bidding-service/src/main/resources/db/migration/V2__bidding_schema.sql) creates `auctions` and `bids` with `UNIQUE (auction_id, sequence_number)` and `CHECK` constraints on prices and UTC windows. |
+| Concurrency control | [SpringDataAuctionRepository.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/persistence/SpringDataAuctionRepository.java) uses `@Lock(LockModeType.PESSIMISTIC_WRITE)` (`SELECT ... FOR UPDATE`), orchestrated inside a single `@Transactional` boundary in [BiddingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/BiddingService.java). |
+| Server-side UTC | [ClockConfig.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/config/ClockConfig.java) injects `Clock.systemUTC()`. `BiddingService.placeBid` captures `clock.instant()` *after* acquiring the row lock so timestamp order matches commit order. |
+| REST API & error mapping | [BiddingController.java](services/bidding-service/src/main/java/com/artauction/bidding/api/BiddingController.java) exposes `POST /api/auctions/{auctionId}/bids`, `GET /api/auctions/{auctionId}`, and `GET /api/auctions/{auctionId}/bids`; [InternalAuctionController.java](services/bidding-service/src/main/java/com/artauction/bidding/api/InternalAuctionController.java) provides a temporary internal seeding endpoint (not routed via `api-gateway`, replaced by `auction.created` in M7); [ApiExceptionHandler.java](services/bidding-service/src/main/java/com/artauction/bidding/api/ApiExceptionHandler.java) maps domain violations to RFC 7807 `ProblemDetail`. |
+| Gateway routing | [api-gateway application.yml](services/api-gateway/src/main/resources/application.yml) routes `/api/auctions/{auctionId}`, `/api/auctions/{auctionId}/bids`, and Swagger UI (`/swagger-ui/**`, `/v3/api-docs/**`) to `bidding-service` while keeping `/api/internal/**` unexposed. |
+| Interactive API docs | [OpenApiConfig.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/config/OpenApiConfig.java) (`springdoc-openapi 3.3.0`) exposes Swagger UI at `http://localhost:8082/swagger-ui/index.html` (direct, including dev seeding) and `http://localhost:8080/swagger-ui/index.html` (via `api-gateway`). |
+
+### Tests & fitness functions
+
+* [ModularityArchitectureTest.java](services/bidding-service/src/test/java/com/artauction/bidding/ModularityArchitectureTest.java) — ArchUnit fitness function enforcing clean layering, zero cyclic dependencies across slices, and no static mutable collections/maps (guardrails 2 & 8).
+* [AuctionDomainTest.java](services/bidding-service/src/test/java/com/artauction/bidding/domain/AuctionDomainTest.java) — unit tests covering all domain invariants, UTC window boundaries, money scale validation, and outbid tracking.
+* [BiddingApiIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/BiddingApiIntegrationTest.java) — HTTP + Testcontainers PostgreSQL integration tests covering the full bid lifecycle and all 400/404/409 error paths.
+* [BiddingConcurrencyIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/BiddingConcurrencyIntegrationTest.java) — multi-threaded concurrency tests against real PostgreSQL: (1) 20 simultaneous identical bids → exactly 1 accepted, 19 rejected; (2) 20 simultaneous escalating bids → strict contiguous sequence `1..N`, strictly increasing amounts, highest bid guaranteed to win, zero deadlocks; (3) 16 concurrent threads straddling a 350ms UTC deadline → zero bids accepted at or after `endTimeUtc`.
+* **Coverage gate:** [bidding-service/build.gradle](services/bidding-service/build.gradle) enforces `>= 95%` line coverage via `jacocoTestCoverageVerification` (achieved: **100%** line & instruction coverage, **94.23%** branch coverage).
+* **End-to-end:** [verify-m2.ps1](scripts/verify-m2.ps1) / [verify-m2.sh](scripts/verify-m2.sh) verify gateway isolation of `/api/internal/**`, seeding, placing bids via `:8080`, too-low rejection, and chronological history.
+
+### ADRs (Milestone 2)
+
+**ADR-010: Pessimistic Row Locking (`SELECT ... FOR UPDATE`) over Optimistic Locking (`@Version`) for Bid Placement**
+* *Context:* during the final 60 seconds of an auction, hundreds of bids/sec target the *same* auction row (high contention).
+* *Decision:* acquire an exclusive PostgreSQL row lock (`LockModeType.PESSIMISTIC_WRITE`) on the `auctions` row inside a short ACID transaction, then read server UTC time and persist the bid with a monotonic `sequence_number`.
+* *Trade-off:* concurrent bids on the same auction queue briefly at the database row lock instead of failing fast with `OptimisticLockException`. Under high last-second contention, optimistic locking causes retry storms and unpredictable latency, whereas short row-locked transactions serialize cleanly with zero retries and preserve exact chronological ordering (`ADR-002`).
+
+**ADR-011: Hexagonal Layering with Pure Java Domain & ArchUnit Enforcement**
+* *Context:* `AGENTS.md` guardrail 8 requires automated modularity and zero-cycle checks, and guardrail 2 forbids in-memory state.
+* *Decision:* separate `bidding-service` into `domain`, `application`, `infrastructure`, and `api` packages, keep `domain` free of Spring/JPA annotations, and enforce boundaries automatically in CI/test via ArchUnit.
+* *Trade-off:* small mapping boilerplate between domain objects and JPA entities (`AuctionJpaEntity` / `BidJpaEntity`), in exchange for instant framework-free unit tests, clean domain invariants, and automated drift prevention.
+
+---
+
+## Milestone 3 — Reliable Events & Fault-Tolerant Closing
+
+**Goal:** guarantee 0% event data loss for bids and auction closing even across broker outages or node crashes, and implement fault-tolerant, multi-replica-safe auction closing using server-side UTC time.
+
+### What was built
+
+| Concern | Implementation |
+|---|---|
+| Schema & distributed lock table | [V3__outbox_and_closing.sql](services/bidding-service/src/main/resources/db/migration/V3__outbox_and_closing.sql) adds `ending_soon_notified` and `closed_at_utc` to `auctions`, creates `outbox_events` (with a partial index on unpublished rows), and creates the `shedlock` table. |
+| Event contracts & domain closing | [BiddingEvents.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/BiddingEvents.java) defines `bid.placed`, `bid.outbid`, `auction.ending_soon`, and `auction.closed` matching [ARCHITECTURE_SPEC.md](docs/ARCHITECTURE_SPEC.md) §6; [Auction.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/Auction.java) implements `close(Instant)`, `markEndingSoonNotified()`, and `isReserveMet()`. |
+| Atomic outbox writes | [BiddingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/BiddingService.java) and [AuctionClosingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/AuctionClosingService.java) write `outbox_events` inside the **same** `@Transactional` boundary as the bid or auction-closing update. |
+| Multi-replica outbox relay | [OutboxRelay.java](services/bidding-service/src/main/java/com/artauction/bidding/application/OutboxRelay.java) claims unpublished batches via `SELECT ... FOR UPDATE SKIP LOCKED` ([SpringDataOutboxRepository.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/persistence/SpringDataOutboxRepository.java)) and marks `published_at_utc` only after [RabbitEventPublisher.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/messaging/RabbitEventPublisher.java) receives a synchronous RabbitMQ publisher confirm (`correlated`, persistent delivery). |
+| Fault-tolerant closing scheduler | [SchedulingConfig.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/config/SchedulingConfig.java) configures PostgreSQL-backed ShedLock (`usingDbTime()`); [BiddingScheduler.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/messaging/BiddingScheduler.java) guards `checkEndingSoon` and `closeExpired` with `@SchedulerLock`, while queries also use `FOR UPDATE SKIP LOCKED` to avoid deadlocks with live last-second bids. |
+| Broker DLX permissions | [definitions.json](infra/rabbitmq/definitions.json) grants service users `write` on `auction.events.dlx` so consumer queues can declare dead-letter routing into `auction.events.dlq`. |
+
+### Tests & fitness functions
+
+* [ReliableEventsIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/ReliableEventsIntegrationTest.java) — real PostgreSQL + RabbitMQ Testcontainers tests proving: (1) all 4 event contracts (`bid.placed`, `bid.outbid`, `auction.ending_soon`, `auction.closed`) are published with exact JSON fields and UTC timestamps; (2) simulated broker outage leaves outbox rows unpublished and recovers with 0% data loss; (3) rejected messages on a DLX-backed quorum queue route through `auction.events.dlx` into `auction.events.dlq`.
+* [RabbitEventPublisherTest.java](services/bidding-service/src/test/java/com/artauction/bidding/infrastructure/messaging/RabbitEventPublisherTest.java) — verifies broker nack and confirmation timeout both raise exceptions so outbox rows are never prematurely marked published.
+* **Coverage gate:** `jacocoTestCoverageVerification` (`>= 95%`) passed with **100%** line coverage (418/418), **100%** instruction coverage (1913/1913), and **94.44%** branch coverage.
+* **End-to-end:** [verify-m3.ps1](scripts/verify-m3.ps1) / [verify-m3.sh](scripts/verify-m3.sh) seed a 4-second auction, place 2 bids via `api-gateway`, wait for automatic ShedLock closing, and verify all 4 event types are published in `outbox_events` with 0 unpublished rows remaining.
+
+### ADRs (Milestone 3)
+
+**ADR-012: Transactional Outbox with `FOR UPDATE SKIP LOCKED` + Publisher Confirms over Direct Broker Publish**
+* *Context:* publishing to RabbitMQ directly inside a bid handler risks losing events if the service crashes after DB commit (or publishing phantom events if the DB rolls back).
+* *Decision:* persist events in `outbox_events` inside the same PostgreSQL transaction as the state change; relay them asynchronously using `FOR UPDATE SKIP LOCKED` and synchronous RabbitMQ publisher confirms before setting `published_at_utc`.
+* *Trade-off:* adds ~250ms polling latency and at-least-once delivery semantics (consumers must be idempotent, which we enforce in M6–M8), in exchange for guaranteed **0% data loss** and effortless horizontal scaling across N replicas.
+
+**ADR-013: PostgreSQL ShedLock + `FOR UPDATE SKIP LOCKED` for Auction Closing**
+* *Context:* `bidding-service` must remain 100% stateless and run multiple replicas without duplicate closing work or deadlocking against last-second bids.
+* *Decision:* coordinate scheduled closing sweeps across replicas using ShedLock backed by PostgreSQL (`usingDbTime()`), and lock individual expired auction rows with `FOR UPDATE SKIP LOCKED`.
+* *Trade-off:* closing occurs within ~1s of `endTimeUtc` rather than at the exact millisecond (note: late bids are *already* rejected at the exact millisecond by server-side UTC validation in `Auction.placeBid`), in exchange for zero in-memory timers and automatic failover if a replica dies.

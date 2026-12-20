@@ -23,6 +23,21 @@ spring:
     username: ${RABBITMQ_USER:bidding}
     password: ${RABBITMQ_PASSWORD:bidding_pw}
     virtual-host: ${RABBITMQ_VHOST:auction}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+bidding:
+  events:
+    exchange: auction.events
+  outbox:
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:250}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    confirm-timeout-ms: ${OUTBOX_CONFIRM_TIMEOUT_MS:5000}
+  closing:
+    poll-interval-ms: ${CLOSING_POLL_INTERVAL_MS:1000}
+    ending-soon-window-seconds: ${ENDING_SOON_WINDOW_SECONDS:300}
 
 server:
   port: 8080

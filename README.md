@@ -17,4 +17,6 @@ docker compose down -v                   # stop and delete local data
 |---|---|
 | http://localhost:8080/actuator/health | API gateway health |
 | http://localhost:8080/health/{catalog,bidding,notification,payment} | Service health (DB + broker) via gateway |
+| http://localhost:8082/swagger-ui/index.html | Bidding Service Swagger UI (direct — includes dev auction seeding) |
+| http://localhost:8080/swagger-ui/index.html | Bidding Service Swagger UI (via API gateway — public routes only) |
 | http://localhost:15672 | RabbitMQ management UI (`admin` / `admin`, local only) |

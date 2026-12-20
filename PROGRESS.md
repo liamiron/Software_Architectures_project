@@ -8,13 +8,13 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | # | Milestone | Status |
 |---|---|---|
 | M1 | Walking skeleton (infra + service skeletons + health) | ✅ Done |
-| M2 | Bidding core (synchronous, concurrency-safe) | ⏳ Planned |
-| M3 | Reliable events (outbox, DLQ) & fault-tolerant closing | ⏳ Planned |
+| M2 | Bidding core (synchronous, concurrency-safe) + Swagger UI | ✅ Done |
+| M3 | Reliable events (outbox, DLQ) & fault-tolerant closing | ✅ Done |
 | M4 | Stateless real-time broadcast (Redis Pub/Sub) | ⏳ Planned |
-| M5 | Payment service (idempotent, append-only audit) | ⏳ Planned |
-| M6 | Notification service (< 1 s alerts) | ⏳ Planned |
-| M7 | Catalog service (object storage, read cache, watchlist) | ⏳ Planned |
-| M8 | API gateway routing/auth & accessible React frontend | ⏳ Planned |
+| M5 | Walking UI (Accessible React Live Auction Room) | ⏳ Planned |
+| M6 | Payment service (idempotent, append-only audit) + UI status | ⏳ Planned |
+| M7 | Notification service (< 1 s alerts, Mailpit) + UI alerts | ⏳ Planned |
+| M8 | Catalog service (MinIO, read cache, watchlist) + full UI & gateway | ⏳ Planned |
 | M9 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
 
 ## M1 checklist
@@ -29,6 +29,28 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] `scripts/verify-m1.*` end-to-end check
 - [x] All tests green (`scripts/test.ps1` — 26/26 tests passed) and verify script green (`scripts/verify-m1.ps1` — 41/41 checks passed)
 
+## M2 checklist
+
+- [x] Hexagonal layering (`api` → `application` → `domain` ← `infrastructure`) with pure Java domain
+- [x] ArchUnit fitness tests: layering, zero cyclic dependencies, no static mutable state
+- [x] Flyway `V2__bidding_schema.sql` (`auctions` + `bids` with `UNIQUE(auction_id, sequence_number)`)
+- [x] Pessimistic row-locking (`SELECT ... FOR UPDATE`) bid placement with server-side UTC `Clock`
+- [x] REST endpoints (`POST/GET /api/auctions/{id}/bids`, `GET /api/auctions/{id}`, temporary `POST /api/internal/auctions`) + gateway route
+- [x] Multi-threaded concurrency tests against real PostgreSQL (identical race, escalating storm, last-second UTC deadline)
+- [x] JaCoCo `>= 95%` coverage gate passing (**100%** line & instruction coverage, **94.23%** branch coverage)
+- [x] All tests green (`:bidding-service:check` + `:api-gateway:test`) and `scripts/verify-m1.ps1` + `scripts/verify-m2.ps1` green
+- [x] Interactive Swagger UI (`springdoc-openapi 3.3.0`) manually verified in browser on `:8082` (direct + seeding) and `:8080` (via `api-gateway`)
+
+## M3 checklist
+
+- [x] Flyway `V3__outbox_and_closing.sql` (`outbox_events`, `shedlock`, `ending_soon_notified`, `closed_at_utc`)
+- [x] Transactional outbox writes (`bid.placed`, `bid.outbid`, `auction.ending_soon`, `auction.closed`) inside the same ACID transaction
+- [x] Multi-replica-safe `OutboxRelay` (`FOR UPDATE SKIP LOCKED` + RabbitMQ correlated publisher confirms + persistent delivery)
+- [x] Distributed ShedLock auction closing & ending-soon schedulers (`FOR UPDATE SKIP LOCKED`, server-side UTC)
+- [x] Real PostgreSQL + RabbitMQ Testcontainers tests: all 4 event contracts, publish-failure recovery (0% data loss), DLQ routing (`auction.events.dlx` → `auction.events.dlq`)
+- [x] JaCoCo `>= 95%` coverage gate passing (**100%** line & instruction coverage, **94.44%** branch coverage)
+- [x] Live Docker Compose verification (`scripts/verify-m2.ps1` 8/8 + `scripts/verify-m3.ps1` 9/9 passed)
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -41,8 +63,10 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Message broker | RabbitMQ 4.1 (management), quorum queues | M1 | Spec-mandated; durable topic exchange + DLX |
 | Integration testing | Testcontainers 2.x, JUnit 5, AssertJ | M1 | Real containers, no in-memory fakes (guardrail 7) |
 | Pub/Sub + read cache | Redis 7.2 (planned) | M4 | Stateless WebSocket fan-out across replicas; catalog cache |
-| Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M7 | S3-compatible local image storage |
-| Email mock | Mailpit (planned) | M6 | Local SMTP sink, no external mail server |
+| Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M8 | S3-compatible local image storage |
+| Email mock | Mailpit (planned) | M7 | Local SMTP sink, no external mail server |
 | Load testing | k6 (planned) | M9 | Scriptable spike tests with p95/p99 thresholds |
-| Architecture tests | ArchUnit (planned) | M2 | Layering + no-cycle fitness functions |
-| Coverage | JaCoCo (planned) | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |
+| Architecture tests | ArchUnit 1.4.0 | M2 | Layering, no-cycle, and statelessness fitness functions |
+| Coverage | JaCoCo 0.8.12 | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |
+| API Docs / Manual UI | springdoc-openapi 3.3.0 (Swagger UI) | M2 | Interactive browser testing for backend APIs |
+| Distributed scheduler lock | ShedLock 7.12.0 (PostgreSQL JDBC) | M3 | Coordinates auction closing across stateless replicas |

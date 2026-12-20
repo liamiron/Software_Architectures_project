@@ -74,6 +74,8 @@ services:
   bidding-service:
     <<: *spring-service
     build: { context: ., args: { SERVICE: bidding-service } }
+    ports:
+      - "127.0.0.1:8082:8080"     # local-only Swagger UI + dev seeding (http://localhost:8082/swagger-ui/index.html)
     environment:
       DB_PASSWORD: ${BIDDING_DB_PASSWORD:-bidding_pw}
 

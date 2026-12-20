@@ -12,10 +12,10 @@
   ],
   "permissions": [
     { "user": "admin",        "vhost": "auction", "configure": ".*", "write": ".*", "read": ".*" },
-    { "user": "catalog",      "vhost": "auction", "configure": "^catalog\\..*", "write": "^(auction\\.events|catalog\\..*)$", "read": "^(auction\\.events|catalog\\..*)$" },
-    { "user": "bidding",      "vhost": "auction", "configure": "^bidding\\..*", "write": "^(auction\\.events|bidding\\..*)$", "read": "^(auction\\.events|bidding\\..*)$" },
-    { "user": "notification", "vhost": "auction", "configure": "^notification\\..*", "write": "^(auction\\.events|notification\\..*)$", "read": "^(auction\\.events|notification\\..*)$" },
-    { "user": "payment",      "vhost": "auction", "configure": "^payment\\..*", "write": "^(auction\\.events|payment\\..*)$", "read": "^(auction\\.events|payment\\..*)$" }
+    { "user": "catalog",      "vhost": "auction", "configure": "^catalog\\..*", "write": "^(auction\\.events(\\.dlx)?|catalog\\..*)$", "read": "^(auction\\.events|catalog\\..*)$" },
+    { "user": "bidding",      "vhost": "auction", "configure": "^bidding\\..*", "write": "^(auction\\.events(\\.dlx)?|bidding\\..*)$", "read": "^(auction\\.events|bidding\\..*)$" },
+    { "user": "notification", "vhost": "auction", "configure": "^notification\\..*", "write": "^(auction\\.events(\\.dlx)?|notification\\..*)$", "read": "^(auction\\.events|notification\\..*)$" },
+    { "user": "payment",      "vhost": "auction", "configure": "^payment\\..*", "write": "^(auction\\.events(\\.dlx)?|payment\\..*)$", "read": "^(auction\\.events|payment\\..*)$" }
   ],
   "exchanges": [
     { "name": "auction.events",     "vhost": "auction", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
