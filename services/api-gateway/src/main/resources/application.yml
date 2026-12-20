@@ -53,6 +53,11 @@ spring:
               uri: ${BIDDING_WS_URL:ws://bidding-service:8080}
               predicates:
                 - Path=/ws/auctions/**
+            # Milestone 6: idempotent payment checkout & audit endpoints.
+            - id: payment-api
+              uri: ${PAYMENT_SERVICE_URL:http://payment-service:8080}
+              predicates:
+                - Path=/api/payments/**
 
 server:
   port: 8080

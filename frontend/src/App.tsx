@@ -10,6 +10,7 @@ import {
 } from './catalogData';
 import { AuctionRoomView } from './components/AuctionRoomView';
 import { CatalogView, LiveLot } from './components/CatalogView';
+import { PaymentCheckoutView } from './components/PaymentCheckoutView';
 import { computeServerOffsetMs } from './time';
 
 function getAuctionIdFromUrl(): string {
@@ -29,6 +30,7 @@ function syncUrl(auctionId: string) {
 export function App() {
   const [collectorName, setCollectorName] = useState<string>('Maya Rivera');
   const [activeAuctionId, setActiveAuctionId] = useState<string>(getAuctionIdFromUrl);
+  const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [customLots, setCustomLots] = useState<CuratedLotMeta[]>(loadCustomLots);
   const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist);
   const [statesById, setStatesById] = useState<Record<string, AuctionState>>({});
@@ -105,11 +107,13 @@ export function App() {
 
   const handleEnterStudio = useCallback((auctionId: string) => {
     syncUrl(auctionId);
+    setCheckoutOpen(false);
     setActiveAuctionId(auctionId);
   }, []);
 
   const handleBackToCatalog = useCallback(() => {
     syncUrl('');
+    setCheckoutOpen(false);
     setActiveAuctionId('');
   }, []);
 
@@ -184,6 +188,17 @@ export function App() {
         defaultDurationMinutes: 10,
       };
 
+    if (checkoutOpen) {
+      return (
+        <PaymentCheckoutView
+          lot={activeLot}
+          collectorName={collectorName}
+          onBackToStudio={() => setCheckoutOpen(false)}
+          onBackToCatalog={handleBackToCatalog}
+        />
+      );
+    }
+
     return (
       <AuctionRoomView
         lot={activeLot}
@@ -192,6 +207,7 @@ export function App() {
         saved={watchlist.includes(activeAuctionId)}
         onToggleSaved={() => handleToggleWatchlist(activeAuctionId)}
         onBackToCatalog={handleBackToCatalog}
+        onOpenCheckout={() => setCheckoutOpen(true)}
         onStateUpdated={handleStateUpdated}
       />
     );

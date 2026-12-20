@@ -23,6 +23,18 @@ spring:
     username: ${RABBITMQ_USER:payment}
     password: ${RABBITMQ_PASSWORD:payment_pw}
     virtual-host: ${RABBITMQ_VHOST:auction}
+    listener:
+      simple:
+        default-requeue-rejected: false   # failed messages route to auction.events.dlx -> auction.events.dlq
+
+payment:
+  events:
+    exchange: auction.events
+    dlx: auction.events.dlx
+    queue: payment.auction.closed
+    routing-key: auction.closed
+  mock:
+    processing-delay-ms: ${PAYMENT_MOCK_DELAY_MS:1200}
 
 server:
   port: 8080
