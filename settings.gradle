@@ -1,0 +1,9 @@
+rootProject.name = 'art-auction-platform'
+
+// Each deployable unit lives under services/ and is an independent Gradle subproject.
+// There is intentionally NO shared code module: services only share build conventions
+// (see root build.gradle), never domain code, to avoid compile-time coupling.
+['api-gateway', 'catalog-service', 'bidding-service', 'notification-service', 'payment-service'].each { name ->
+    include name
+    project(":${name}").projectDir = file("services/${name}")
+}

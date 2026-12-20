@@ -1,0 +1,30 @@
+{
+  "rabbit_version": "4.1.0",
+  "users": [
+    { "name": "admin",        "password_hash": "oy0Rn5uP5Q5x/S0l22batJ829jpkwS7dn9MS50p13pfvFomO", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": ["administrator"] },
+    { "name": "catalog",      "password_hash": "snsBMz7eASaYiPyyoVcV4aZxPOyyYvPaOpILp9ZZI4xWpTPd", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+    { "name": "bidding",      "password_hash": "ZEvEI5abxHEeYH7I1iG6jNhxr/gO2MZObgDfPnAYdcYRsrQZ", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+    { "name": "notification", "password_hash": "HKlj70rEqYVaYCNtf9INLBioDCPYW1JAzrYiYCISPdLxQjib", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+    { "name": "payment",      "password_hash": "5OjL+S+L+H+CMscNVoqTgWLUgzDpwbX1V1v9D6/HepHrctQM", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] }
+  ],
+  "vhosts": [
+    { "name": "auction" }
+  ],
+  "permissions": [
+    { "user": "admin",        "vhost": "auction", "configure": ".*", "write": ".*", "read": ".*" },
+    { "user": "catalog",      "vhost": "auction", "configure": "^catalog\\..*", "write": "^(auction\\.events|catalog\\..*)$", "read": "^(auction\\.events|catalog\\..*)$" },
+    { "user": "bidding",      "vhost": "auction", "configure": "^bidding\\..*", "write": "^(auction\\.events|bidding\\..*)$", "read": "^(auction\\.events|bidding\\..*)$" },
+    { "user": "notification", "vhost": "auction", "configure": "^notification\\..*", "write": "^(auction\\.events|notification\\..*)$", "read": "^(auction\\.events|notification\\..*)$" },
+    { "user": "payment",      "vhost": "auction", "configure": "^payment\\..*", "write": "^(auction\\.events|payment\\..*)$", "read": "^(auction\\.events|payment\\..*)$" }
+  ],
+  "exchanges": [
+    { "name": "auction.events",     "vhost": "auction", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "auction.events.dlx", "vhost": "auction", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "auction.events.dlq", "vhost": "auction", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } }
+  ],
+  "bindings": [
+    { "source": "auction.events.dlx", "vhost": "auction", "destination": "auction.events.dlq", "destination_type": "queue", "routing_key": "#", "arguments": {} }
+  ]
+}

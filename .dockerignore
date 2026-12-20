@@ -1,0 +1,14 @@
+.git
+.gradle
+.idea
+.vscode
+**/build
+**/out
+**/bin
+docs
+infra
+scripts
+frontend
+k8s
+load-tests
+*.md

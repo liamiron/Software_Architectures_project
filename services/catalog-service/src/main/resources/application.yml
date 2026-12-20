@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: catalog-service
+  # --- Owned data store: this service may ONLY connect to its own database with its own role.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/catalog_db}
+    username: ${DB_USER:catalog_user}
+    password: ${DB_PASSWORD:catalog_pw}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # schema is owned by Flyway migrations, never by Hibernate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  # --- Message broker: own RabbitMQ user inside the shared 'auction' vhost.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:catalog}
+    password: ${RABBITMQ_PASSWORD:catalog_pw}
+    virtual-host: ${RABBITMQ_VHOST:auction}
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+      probes:
+        enabled: true             # /actuator/health/liveness and /readiness (Docker + K8s probes)
+      group:
+        readiness:
+          include: readinessState,db,rabbit

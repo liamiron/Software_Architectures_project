@@ -65,7 +65,7 @@ You are acting as a senior software engineer implementing an **Online Art Auctio
 
 ## 5. Mandatory Workflow for Every Task
 
-1. **Plan First:** Before writing code for a milestone, briefly present your plan and any technology choices, confirming alignment with `docs/ARCHITECTURE_SPEC.md`.
+1. **Plan First:** Before writing code for a milestone, briefly present your plan and any technology choices, confirming alignment with `docs/ARCHITECTURE_SPEC.md` and with the plan in `docs/IMPLEMENTATION_PLAN.md`.
 2. **Small, Verifiable Steps:** Implement one service or vertical slice at a time.
 3. **Run & Verify:** After every step, run automated tests and verify Docker Compose starts cleanly. Do not mark a milestone complete until tests pass.
 4. **Update Documentation:** After each milestone, update `ARCHITECTURE.md` with direct relative links to the relevant code files and short ADRs explaining the trade-offs.
