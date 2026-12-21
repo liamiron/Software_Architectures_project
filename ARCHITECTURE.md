@@ -7,8 +7,12 @@
 ## Architecture at a glance
 
 Hybrid **service-based + event-driven** architecture, partitioned by domain: 4 backend services,
-1 API gateway, 1 frontend (M8). Services never share a database; they integrate only via the
+1 API gateway, and 1 React frontend (**MUNA**). Services never share a database; they integrate only via the
 `auction.events` RabbitMQ topic exchange (async) or HTTP APIs (sync).
+
+![MUNA System Architecture](docs/architecture-diagram.svg)
+
+> Additional Mermaid topology, sequence, and Kubernetes HPA diagrams live in [docs/ARCHITECTURE_DIAGRAMS.md](docs/ARCHITECTURE_DIAGRAMS.md).
 
 ```mermaid
 flowchart TB

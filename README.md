@@ -3,7 +3,10 @@
 Graduate Software Architecture project implementing a 100% local, self-contained **hybrid Service-Based + Event-Driven** online art auction platform (zero external cloud or third-party dependencies).
 
 * **Final Architecture Report & Traceability Matrix:** [ARCHITECTURE.md](ARCHITECTURE.md)
+* **Detailed Architecture Diagrams (SVG + Mermaid):** [docs/ARCHITECTURE_DIAGRAMS.md](docs/ARCHITECTURE_DIAGRAMS.md) · [docs/architecture-diagram.svg](docs/architecture-diagram.svg)
 * **Specification & Milestones:** [docs/ARCHITECTURE_SPEC.md](docs/ARCHITECTURE_SPEC.md) · [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) · [PROGRESS.md](PROGRESS.md)
+
+![MUNA System Architecture](docs/architecture-diagram.svg)
 
 ---
 
