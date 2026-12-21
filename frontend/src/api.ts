@@ -340,3 +340,27 @@ export async function removeFromWatchlist(auctionId: string, userId: string): Pr
   );
   if (!res.ok) await parseJsonOrThrow(res);
 }
+
+// ============================================================================
+// COLLECTOR PROFILES API (Milestone 10)
+// ============================================================================
+
+export interface CollectorProfile {
+  id: string;
+  displayName: string;
+  createdAtUtc: string;
+}
+
+export async function fetchProfiles(): Promise<CollectorProfile[]> {
+  const res = await fetch('/api/profiles');
+  return parseJsonOrThrow<CollectorProfile[]>(res);
+}
+
+export async function createProfile(displayName: string): Promise<CollectorProfile> {
+  const res = await fetch('/api/profiles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  return parseJsonOrThrow<CollectorProfile>(res);
+}

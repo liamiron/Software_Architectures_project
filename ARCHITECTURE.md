@@ -367,3 +367,25 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* Last-second bids ("sniping") can leave rival collectors zero reaction time; extending the deadline in a separate transaction or background job would race with `AuctionClosingService`.
 * *Decision:* Mutate `endTimeUtc = serverNowUtc + 5s` inside the same `SELECT ... FOR UPDATE` row-locked transaction as bid acceptance, while `AuctionClosingService` uses `FOR UPDATE SKIP LOCKED` on expired rows.
 * *Trade-off:* Auctions with fierce last-second duels can stay open a few seconds past their original scheduled end time, in exchange for guaranteed fairness, strict UTC consistency, and zero race conditions or deadlocks with the closing scheduler.
+
+
+---
+
+## Milestone 10 — Collector Profiles & Profile Switcher
+
+### Persisted Profiles Without Expanding Service Count
+
+* **Schema & API (`catalog-service` / `catalog_db`):**
+  * [V3__collector_profiles.sql](services/catalog-service/src/main/resources/db/migration/V3__collector_profiles.sql) adds `collector_profiles` (`id`, `display_name UNIQUE`, `created_at_utc`) seeded with 3 demo collectors (`Maya Rivera`, `Daniel Cohen`, `Elena Rostova`).
+  * [CollectorProfile.java](services/catalog-service/src/main/java/com/artauction/catalog/domain/CollectorProfile.java), [CatalogService.java](services/catalog-service/src/main/java/com/artauction/catalog/application/CatalogService.java), & [CatalogController.java](services/catalog-service/src/main/java/com/artauction/catalog/api/CatalogController.java) expose `GET /api/profiles` and `POST /api/profiles`, routed via [api-gateway/application.yml](services/api-gateway/src/main/resources/application.yml).
+* **MUNA Profile Switcher UI:**
+  * [ProfileSwitcherModal.tsx](frontend/src/components/ProfileSwitcherModal.tsx), [CatalogView.tsx](frontend/src/components/CatalogView.tsx), [AuctionRoomView.tsx](frontend/src/components/AuctionRoomView.tsx), & [App.tsx](frontend/src/App.tsx) replace manual free-text username inputs with a clickable profile switcher modal, username-only profile creation persisted to PostgreSQL, `localStorage` reload continuity (`muna.activeProfile`), and instant auth-header / watchlist / WebSocket switching.
+* **Tests & Verification:**
+  * [CatalogIntegrationTest.java](services/catalog-service/src/test/java/com/artauction/catalog/CatalogIntegrationTest.java) (`12/12` passed, JaCoCo `>= 85%`), `frontend` Vitest (`3/3` passed), and [verify-m10.ps1](scripts/verify-m10.ps1).
+
+### ADR (Milestone 10)
+
+**ADR-021: Hosting `collector_profiles` Inside `catalog-service` to Preserve the 4-Service Topology**
+* *Context:* Users need persisted collector profiles and a profile switcher without introducing microservice sprawl.
+* *Decision:* Store lightweight `collector_profiles` inside `catalog_db` (which already owns user-scoped `watchlist_items`) and expose `GET/POST /api/profiles` via `api-gateway`, while storing only the last-selected profile name in browser `localStorage` for reload continuity.
+* *Trade-off:* Keeps the architecture strictly within the 4-domain-service guardrail (`AGENTS.md` §1) with zero extra containers, while remaining trivial to extract into a dedicated Identity service if full password/OAuth auth is ever required.

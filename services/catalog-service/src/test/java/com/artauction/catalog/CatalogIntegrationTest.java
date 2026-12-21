@@ -176,6 +176,28 @@ class CatalogIntegrationTest extends AbstractCatalogIntegrationTest {
         assertThat(missingLot.statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void listsSeededProfilesCreatesNewProfileAndHandlesDuplicates() throws Exception {
+        HttpResponse<String> initial = get("/api/profiles");
+        assertThat(initial.statusCode()).isEqualTo(200);
+        List<String> names = JsonPath.read(initial.body(), "$[*].displayName");
+        assertThat(names).contains("Maya Rivera", "Daniel Cohen", "Elena Rostova");
+
+        String uniqueName = "Collector M10 " + UUID.randomUUID().toString().substring(0, 6);
+        HttpResponse<String> created = postJson("/api/profiles", "{\"displayName\":\"" + uniqueName + "\"}");
+        assertThat(created.statusCode()).isEqualTo(201);
+        String createdId = JsonPath.read(created.body(), "$.id");
+
+        // Case-insensitive duplicate returns the same persisted profile idempotently.
+        HttpResponse<String> dup = postJson("/api/profiles", "{\"displayName\":\"" + uniqueName.toLowerCase() + "\"}");
+        assertThat(dup.statusCode()).isEqualTo(201);
+        assertThat((String) JsonPath.read(dup.body(), "$.id")).isEqualTo(createdId);
+
+        // Blank name is rejected with 400.
+        HttpResponse<String> blank = postJson("/api/profiles", "{\"displayName\":\"   \"}");
+        assertThat(blank.statusCode()).isEqualTo(400);
+    }
+
     private HttpResponse<String> uploadArtworkMultipart(
             String title, String artistName, String medium, String style, byte[] bytes, String contentType) throws Exception {
         String boundary = "----MunaBoundary" + UUID.randomUUID().toString().replace("-", "");

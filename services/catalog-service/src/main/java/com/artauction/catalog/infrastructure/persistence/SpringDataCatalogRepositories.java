@@ -2,6 +2,7 @@ package com.artauction.catalog.infrastructure.persistence;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.artauction.catalog.domain.CatalogAuctionStatus;
@@ -41,4 +42,9 @@ interface SpringDataCatalogOutboxRepository extends JpaRepository<CatalogOutboxJ
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
     List<CatalogOutboxJpaEntity> claimPendingBatch(@Param("limit") int limit);
+}
+
+interface SpringDataCollectorProfileRepository extends JpaRepository<CollectorProfileJpaEntity, UUID> {
+    List<CollectorProfileJpaEntity> findAllByOrderByCreatedAtUtcAsc();
+    Optional<CollectorProfileJpaEntity> findByDisplayNameIgnoreCase(String displayName);
 }

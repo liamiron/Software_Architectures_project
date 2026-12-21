@@ -16,7 +16,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M7 | Notification service (< 1 s live alerts, zero-fanout broadcasts) + UI bell & toasts | ✅ Done |
 | M8 | Catalog service (SeaweedFS S3, Redis cache, server-side search, watchlist) + full UI & gateway | ✅ Done |
 | M9 | Anti-sniping / soft-close countdown extension (5-second rule) | ✅ Done |
-| M10 | Collector profiles & profile switcher (persisted profiles, reload continuity) | ⏳ Planned |
+| M10 | Collector profiles & profile switcher (persisted profiles, reload continuity) | ✅ Done |
 | M11 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
 
 ## M1 checklist
@@ -110,6 +110,13 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] Real-time & event propagation: `PlaceBidResponse` (`endTimeUtc`, `extended`), Redis Pub/Sub → WebSocket live countdown sync, `bid.placed` → `catalog-service` monotonic `endTimeUtc` sync, and MUNA `AuctionRoomView` extension feedback
 - [x] Unit & multi-threaded concurrency tests (`AuctionDomainTest`, `BiddingConcurrencyIntegrationTest`, `AntiSnipingAndCreatedEventIntegrationTest`) proving zero races/deadlocks with `AuctionClosingService` while passing the `>= 95%` JaCoCo gate (34/34 tests passed)
 - [x] Live end-to-end verification (`scripts/verify-m9.ps1`) against running Docker Compose stack
+
+## M10 checklist
+
+- [x] Flyway `V3__collector_profiles.sql` in `catalog_db` (`collector_profiles` table seeded with `Maya Rivera`, `Daniel Cohen`, `Elena Rostova`) — preserves strict 4-service topology
+- [x] `GET /api/profiles` and `POST /api/profiles` (idempotent case-insensitive creation, blank validation) in `catalog-service`, routed via `api-gateway`
+- [x] MUNA `ProfileSwitcherModal` replacing manual text inputs in Catalog sidebar and Auction Room topbar, with `localStorage` reload continuity and instant auth/watchlist/WebSocket sync
+- [x] Backend Testcontainers + ArchUnit + JaCoCo (`12/12` passed, gate `>= 85%`), frontend Vitest (`3/3` passed), and live `scripts/verify-m10.ps1`
 
 ## Technology register
 

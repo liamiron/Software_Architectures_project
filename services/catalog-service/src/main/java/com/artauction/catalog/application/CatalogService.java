@@ -23,6 +23,8 @@ import com.artauction.catalog.domain.CatalogOutboxRepository;
 import com.artauction.catalog.domain.CatalogSearchModels.AuctionSearchPage;
 import com.artauction.catalog.domain.CatalogSearchModels.AuctionSearchQuery;
 import com.artauction.catalog.domain.CatalogSearchModels.CatalogAuctionItem;
+import com.artauction.catalog.domain.CollectorProfile;
+import com.artauction.catalog.domain.CollectorProfileRepository;
 import com.artauction.catalog.domain.ObjectStoragePort;
 import com.artauction.catalog.domain.ObjectStoragePort.StoredObject;
 import com.artauction.catalog.domain.OutboxEvent;
@@ -43,6 +45,7 @@ public class CatalogService {
     private final ArtworkRepository artworkRepository;
     private final CatalogAuctionRepository auctionRepository;
     private final WatchlistRepository watchlistRepository;
+    private final CollectorProfileRepository profileRepository;
     private final CatalogOutboxRepository outboxRepository;
     private final ObjectStoragePort objectStorage;
     private final CatalogCachePort catalogCache;
@@ -53,6 +56,7 @@ public class CatalogService {
             ArtworkRepository artworkRepository,
             CatalogAuctionRepository auctionRepository,
             WatchlistRepository watchlistRepository,
+            CollectorProfileRepository profileRepository,
             CatalogOutboxRepository outboxRepository,
             ObjectStoragePort objectStorage,
             CatalogCachePort catalogCache,
@@ -61,6 +65,7 @@ public class CatalogService {
         this.artworkRepository = artworkRepository;
         this.auctionRepository = auctionRepository;
         this.watchlistRepository = watchlistRepository;
+        this.profileRepository = profileRepository;
         this.outboxRepository = outboxRepository;
         this.objectStorage = objectStorage;
         this.catalogCache = catalogCache;
@@ -231,6 +236,22 @@ public class CatalogService {
     public void removeFromWatchlist(String userId, UUID auctionId) {
         watchlistRepository.remove(requireUserId(userId), auctionId);
         evictCacheAfterCommit();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CollectorProfile> listProfiles() {
+        return profileRepository.findAllOrdered();
+    }
+
+    @Transactional
+    public CollectorProfile createOrGetProfile(String displayName) {
+        if (displayName == null || displayName.isBlank()) {
+            throw new IllegalArgumentException("displayName must not be blank");
+        }
+        String normalized = displayName.trim();
+        return profileRepository.findByDisplayNameIgnoreCase(normalized)
+                .orElseGet(() -> profileRepository.save(
+                        new CollectorProfile(UUID.randomUUID(), normalized, clock.instant())));
     }
 
     private void evictCacheAfterCommit() {

@@ -21,7 +21,7 @@ import {
 interface AuctionRoomViewProps {
   lot: CuratedLotMeta;
   collectorName: string;
-  onChangeCollectorName: (name: string) => void;
+  onOpenProfileSwitcher: () => void;
   saved: boolean;
   onToggleSaved: () => void;
   onBackToCatalog: () => void;
@@ -34,7 +34,7 @@ interface AuctionRoomViewProps {
 export function AuctionRoomView({
   lot,
   collectorName,
-  onChangeCollectorName,
+  onOpenProfileSwitcher,
   saved,
   onToggleSaved,
   onBackToCatalog,
@@ -211,16 +211,16 @@ export function AuctionRoomView({
         </div>
 
         <div className="room-topbar-right">
-          <div className="room-bidder-wrap">
-            <label htmlFor="room-bidder-input">Bidding as</label>
-            <input
-              id="room-bidder-input"
-              type="text"
-              value={collectorName}
-              onChange={(e) => onChangeCollectorName(e.target.value)}
-              aria-label="Your collector name"
-            />
-          </div>
+          <button
+            type="button"
+            className="room-profile-pill"
+            onClick={onOpenProfileSwitcher}
+            aria-label={`Switch profile (current: ${collectorName})`}
+          >
+            <span className="room-profile-label">Profile:</span>
+            <span className="room-profile-name">{collectorName}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
 
           <button
             type="button"

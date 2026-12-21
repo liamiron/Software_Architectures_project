@@ -11,6 +11,7 @@ import com.artauction.catalog.domain.Artwork;
 import com.artauction.catalog.domain.CatalogSearchModels.AuctionSearchPage;
 import com.artauction.catalog.domain.CatalogSearchModels.AuctionSearchQuery;
 import com.artauction.catalog.domain.CatalogSearchModels.CatalogAuctionItem;
+import com.artauction.catalog.domain.CollectorProfile;
 import com.artauction.catalog.domain.ObjectStoragePort.StoredObject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -132,6 +133,19 @@ public class CatalogController {
         catalogService.removeFromWatchlist(userId, auctionId);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/profiles")
+    public List<CollectorProfile> listProfiles() {
+        return catalogService.listProfiles();
+    }
+
+    @PostMapping("/profiles")
+    public ResponseEntity<CollectorProfile> createProfile(@RequestBody CreateProfileRequest request) {
+        CollectorProfile profile = catalogService.createOrGetProfile(request != null ? request.displayName() : null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(profile);
+    }
+
+    public record CreateProfileRequest(String displayName) {}
 
     public record ArtworkResponse(
             UUID artworkId,

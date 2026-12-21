@@ -13,7 +13,7 @@ interface CatalogViewProps {
   loading: boolean;
   watchlist: string[];
   collectorName: string;
-  onChangeCollectorName: (name: string) => void;
+  onOpenProfileSwitcher: () => void;
   serverOffsetMs: number;
   nowMs: number;
   onSearchChange: (params: CatalogSearchParams) => void;
@@ -49,7 +49,7 @@ export function CatalogView({
   loading,
   watchlist,
   collectorName,
-  onChangeCollectorName,
+  onOpenProfileSwitcher,
   serverOffsetMs,
   nowMs,
   onSearchChange,
@@ -171,19 +171,20 @@ export function CatalogView({
         </div>
 
         <div className="collector-card">
-          <div className="collector-avatar" aria-hidden="true">
-            {initialsFor(collectorName)}
-          </div>
-          <div className="collector-info">
-            <input
-              type="text"
-              className="collector-name-input"
-              value={collectorName}
-              onChange={(e) => onChangeCollectorName(e.target.value)}
-              aria-label="Your collector name"
-            />
-            <span className="collector-role">Verified Collector</span>
-          </div>
+          <button
+            type="button"
+            className="collector-switch-btn"
+            onClick={onOpenProfileSwitcher}
+            aria-label={`Switch profile (current: ${collectorName})`}
+          >
+            <div className="collector-avatar" aria-hidden="true">
+              {initialsFor(collectorName)}
+            </div>
+            <div className="collector-info">
+              <span className="collector-name-text">{collectorName}</span>
+              <span className="collector-role">Switch profile ▾</span>
+            </div>
+          </button>
           <button
             type="button"
             className={`bell-btn ${unreadCount > 0 ? 'bell-btn--unread' : ''}`}

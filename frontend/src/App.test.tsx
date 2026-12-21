@@ -67,6 +67,17 @@ describe('MUNA Gallery App', () => {
               }),
           };
         }
+        if (url.startsWith('/api/profiles')) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify([
+                { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Maya Rivera', createdAtUtc: now },
+                { id: 'a0000000-0000-4000-8000-000000000002', displayName: 'Daniel Cohen', createdAtUtc: now },
+              ]),
+          };
+        }
         return {
           ok: true,
           status: 200,

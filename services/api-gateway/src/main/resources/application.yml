@@ -55,6 +55,10 @@ spring:
               uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
               predicates:
                 - Path=/api/watchlist,/api/watchlist/**
+            - id: catalog-profiles
+              uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/profiles,/api/profiles/**
             # Milestone 2: bidding routes & Swagger UI (internal seeding endpoints are intentionally NOT exposed).
             - id: bidding-bids
               uri: ${BIDDING_SERVICE_URL:http://bidding-service:8080}

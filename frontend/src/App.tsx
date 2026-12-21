@@ -3,14 +3,17 @@ import {
   AuctionState,
   CatalogAuctionItem,
   CatalogSearchParams,
+  CollectorProfile,
   NotificationItem,
   addToWatchlist,
   buildNotificationWebSocketUrl,
   createCatalogAuction,
+  createProfile,
   fetchAuction,
   fetchCatalogAuction,
   fetchCatalogAuctions,
   fetchNotifications,
+  fetchProfiles,
   fetchWatchlist,
   markAllNotificationsRead,
   markNotificationRead,
@@ -22,7 +25,27 @@ import { AuctionRoomView } from './components/AuctionRoomView';
 import { CatalogView, LiveLot } from './components/CatalogView';
 import { NotificationsOverlay } from './components/NotificationsOverlay';
 import { PaymentCheckoutView } from './components/PaymentCheckoutView';
+import { ProfileSwitcherModal } from './components/ProfileSwitcherModal';
 import { computeServerOffsetMs } from './time';
+
+const ACTIVE_PROFILE_KEY = 'muna.activeProfile';
+
+function loadSavedProfile(): string {
+  try {
+    const saved = window.localStorage.getItem(ACTIVE_PROFILE_KEY)?.trim();
+    return saved || 'Maya Rivera';
+  } catch {
+    return 'Maya Rivera';
+  }
+}
+
+function saveActiveProfile(name: string) {
+  try {
+    window.localStorage.setItem(ACTIVE_PROFILE_KEY, name);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function getAuctionIdFromUrl(): string {
   return new URLSearchParams(window.location.search).get('auction')?.trim() ?? '';
@@ -69,8 +92,9 @@ function toLiveLot(item: CatalogAuctionItem, serverTimeUtc: string): LiveLot {
 }
 
 export function App() {
-  const [collectorName, setCollectorName] = useState<string>('Maya Rivera');
-  const [debouncedCollectorName, setDebouncedCollectorName] = useState<string>('Maya Rivera');
+  const [collectorName, setCollectorName] = useState<string>(loadSavedProfile);
+  const [profiles, setProfiles] = useState<CollectorProfile[]>([]);
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [activeAuctionId, setActiveAuctionId] = useState<string>(getAuctionIdFromUrl);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
 
@@ -92,13 +116,32 @@ export function App() {
   const loadSeqRef = useRef<number>(0);
   const lastScopeRef = useRef<string>('');
 
-  // Debounce collector name changes so typing does not open/close WebSockets on every keystroke.
+  // Load persisted collector profiles from catalog-service on startup.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedCollectorName(collectorName.trim());
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [collectorName]);
+    fetchProfiles()
+      .then((list) => {
+        setProfiles(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSelectProfile = useCallback((displayName: string) => {
+    const trimmed = displayName.trim();
+    if (!trimmed) return;
+    setCollectorName(trimmed);
+    saveActiveProfile(trimmed);
+  }, []);
+
+  const handleCreateProfile = useCallback(
+    async (displayName: string) => {
+      const created = await createProfile(displayName);
+      setProfiles((prev) =>
+        prev.some((p) => p.id === created.id) ? prev : [...prev, created],
+      );
+      handleSelectProfile(created.displayName);
+    },
+    [handleSelectProfile],
+  );
 
   // Fetch active-only, server-side searched/filtered catalog listings from catalog-service.
   const loadCatalog = useCallback(async (params: CatalogSearchParams) => {
@@ -151,12 +194,12 @@ export function App() {
 
   // Fetch server-side active watchlist for the active collector (also refreshes when returning to catalog).
   useEffect(() => {
-    const userId = debouncedCollectorName;
+    const userId = collectorName.trim();
     if (!userId) return;
     fetchWatchlist(userId)
       .then(setWatchlist)
       .catch(() => {});
-  }, [debouncedCollectorName, activeAuctionId]);
+  }, [collectorName, activeAuctionId]);
 
   // Tick catalog countdowns every second.
   useEffect(() => {
@@ -166,7 +209,7 @@ export function App() {
 
   // Load notification history and subscribe to stateless < 1s WebSocket alerts.
   useEffect(() => {
-    const userId = debouncedCollectorName;
+    const userId = collectorName.trim();
     if (!userId) return;
 
     let cancelled = false;
@@ -227,7 +270,7 @@ export function App() {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [debouncedCollectorName]);
+  }, [collectorName]);
 
   const liveLots: LiveLot[] = useMemo(
     () => catalogItems.map((item) => toLiveLot(item, catalogServerTimeUtc)),
@@ -379,16 +422,26 @@ export function App() {
   }, [collectorName]);
 
   const overlay = (
-    <NotificationsOverlay
-      open={notificationsOpen}
-      notifications={notifications}
-      unreadCount={unreadCount}
-      toast={activeToast}
-      onCloseDrawer={() => setNotificationsOpen(false)}
-      onDismissToast={() => setActiveToast(null)}
-      onSelectNotification={handleSelectNotification}
-      onMarkAllRead={handleMarkAllRead}
-    />
+    <>
+      <NotificationsOverlay
+        open={notificationsOpen}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        toast={activeToast}
+        onCloseDrawer={() => setNotificationsOpen(false)}
+        onDismissToast={() => setActiveToast(null)}
+        onSelectNotification={handleSelectNotification}
+        onMarkAllRead={handleMarkAllRead}
+      />
+      <ProfileSwitcherModal
+        open={profileModalOpen}
+        profiles={profiles}
+        activeProfileName={collectorName}
+        onClose={() => setProfileModalOpen(false)}
+        onSelectProfile={handleSelectProfile}
+        onCreateProfile={handleCreateProfile}
+      />
+    </>
   );
 
   if (activeAuctionId) {
@@ -441,7 +494,7 @@ export function App() {
         <AuctionRoomView
           lot={activeLot}
           collectorName={collectorName}
-          onChangeCollectorName={setCollectorName}
+          onOpenProfileSwitcher={() => setProfileModalOpen(true)}
           saved={watchlist.includes(activeAuctionId)}
           onToggleSaved={() => handleToggleWatchlist(activeAuctionId)}
           onBackToCatalog={handleBackToCatalog}
@@ -463,7 +516,7 @@ export function App() {
         loading={catalogLoading}
         watchlist={watchlist}
         collectorName={collectorName}
-        onChangeCollectorName={setCollectorName}
+        onOpenProfileSwitcher={() => setProfileModalOpen(true)}
         serverOffsetMs={serverOffsetMs}
         nowMs={nowMs}
         onSearchChange={setSearchParams}
