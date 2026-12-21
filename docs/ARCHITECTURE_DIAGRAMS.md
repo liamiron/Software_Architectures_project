@@ -1,10 +1,10 @@
-# MUNA — Architecture Diagram
+# MUNA - Architecture Diagram
 
-High-level overview of MUNA's **Domain-Partitioned, Event-Driven Microservices** architecture:
-* **4 isolated domain services** (each owning its own database — zero shared DBs, zero direct service-to-service calls)
-* **Synchronous (HTTP/REST)** requests from the user through the **API Gateway**
-* **Asynchronous Domain Events** via **RabbitMQ** for all cross-service workflows
-* **Real-Time Push (WebSockets)** for live auction prices and instant alerts
+High-level view of MUNA's **Domain-Driven, Event-Driven Microservices (Broker Topology)** architecture:
+* **4 independently deployable domain services** (bounded contexts with **database per service**, zero shared DBs, and zero shared domain libraries)
+* **Monolithic Frontend (MUNA)** communicating through a stateless **API Layer (API Gateway proxy)** via **Synchronous REST**
+* **Choreography via Event Broker (RabbitMQ)** using pub-sub topics (`auction.events` + DLQ) for all cross-service workflows
+* **Real-Time Push (WebSockets + Redis Pub/Sub)** for live auction prices and `< 1s` alerts across stateless replicas
 
 ![MUNA Event-Driven Microservices Architecture](architecture-diagram.svg)
 
@@ -14,26 +14,26 @@ High-level overview of MUNA's **Domain-Partitioned, Event-Driven Microservices**
 
 ```mermaid
 flowchart TB
-    UI["MUNA Web App"]
-    GW["API Gateway"]
+    UI["MUNA Web App<br/>(Monolithic Frontend)"]
+    GW["API Gateway<br/>(Proxy · Auth · Rate Limit)"]
 
-    UI -->|"Sync HTTP"| GW
-    GW -.->|"Real-Time WebSockets"| UI
+    UI -->|"Sync REST (HTTP)"| GW
+    GW -.->|"Real-Time Push (WS)"| UI
 
-    CAT["Catalog Service<br/>(Artworks & Search)"]
-    BID["Bidding Service<br/>(Live Bids & Closing)"]
-    NOTIF["Notification Service<br/>(Instant Alerts)"]
-    PAY["Payment Service<br/>(Winner Checkout)"]
+    CAT["Catalog Service<br/>(Artworks · Search · Profiles)"]
+    BID["Bidding Service<br/>(Live Bids · Soft-Close · Closing)"]
+    NOTIF["Notification Service<br/>(Instant Alerts & History)"]
+    PAY["Payment Service<br/>(Winner Checkout & Audit)"]
 
-    GW -->|"Sync: Browse / Upload / Create"| CAT
-    GW -->|"Sync: Place Bid"| BID
-    GW -->|"Sync: View Alerts"| NOTIF
-    GW -->|"Sync: Confirm Payment"| PAY
+    GW -->|"Sync REST: Browse / Upload / Create"| CAT
+    GW -->|"Sync REST: Place Bid"| BID
+    GW -->|"Sync REST: View Alerts"| NOTIF
+    GW -->|"Sync REST: Confirm Payment"| PAY
 
     BID -.->|"WS: Live Prices"| GW
     NOTIF -.->|"WS: Live Alerts"| GW
 
-    MQ[["RabbitMQ — Async Event Bus"]]
+    MQ[["RabbitMQ - Event Broker (Broker Topology · Pub/Sub + DLQ)"]]
 
     CAT -.->|"Async: auction.created"| MQ
     MQ -.->|"Async: bid.placed, auction.closed"| CAT
@@ -42,8 +42,8 @@ flowchart TB
     MQ -.->|"Async: bid.outbid, ending_soon, closed"| NOTIF
     MQ -.->|"Async: auction.closed"| PAY
 
-    CAT --- DB1[("Catalog DB + S3")]
+    CAT --- DB1[("Catalog DB + S3 + Cache")]
     BID --- DB2[("Bidding DB + Redis")]
     NOTIF --- DB3[("Notification DB + Redis")]
-    PAY --- DB4[("Payment DB")]
+    PAY --- DB4[("Payment DB (Append-Only)")]
 ```

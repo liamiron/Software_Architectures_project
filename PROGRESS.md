@@ -1,7 +1,7 @@
 # PROGRESS.md
 
 Tracks milestone status and the technology register. Detailed stages: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
-Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
+Final architecture report and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Milestones
 
@@ -124,7 +124,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] Containerized k6 last-60-seconds spike test (`load-tests/last-60s-spike.js`, `scripts/run-load-test.ps1`) — live run passed all thresholds (`bid p95 = 78.89ms < 200ms`, `browse p95 = 74.01ms < 500ms`, `0.00%` 5xx)
 - [x] Live 2-replica `bidding-service` failover test (`docker-compose.ha.yml`, `scripts/verify-m11.ps1`): `SIGKILL` recovery in **`0.76s`** (`< 10s` SLO) with `0%` data loss
 - [x] Aggregated JaCoCo coverage gate (`scripts/verify-coverage.ps1`): **95.03% overall** (**100.00%** bidding, **99.20%** payment, **92.41%** notification, **89.95%** catalog)
-- [x] Final `ARCHITECTURE.md` requirement → code traceability matrix, ADRs 001–023, and updated `README.md`
+- [x] Final [ARCHITECTURE.md](ARCHITECTURE.md) report with architecture structure, code references, trade-offs, measured results, and GenAI transparency section, plus updated [README.md](README.md)
 
 ## Technology register
 

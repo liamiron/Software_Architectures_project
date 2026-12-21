@@ -17,23 +17,23 @@
   <rect width="1240" height="660" fill="#F4FBF6"/>
 
   <!-- Title -->
-  <text x="620" y="42" text-anchor="middle" fill="#0C3B2E" font-size="23" font-weight="800">MUNA — Event-Driven Microservices Architecture</text>
+  <text x="620" y="42" text-anchor="middle" fill="#0C3B2E" font-size="23" font-weight="800">MUNA - Event-Driven Microservices Architecture</text>
 
   <!-- Row 1: Client <-> API Gateway -->
   <g filter="url(#shadow)">
     <rect x="250" y="68" width="230" height="64" rx="14" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
     <text x="365" y="96" text-anchor="middle" fill="#0C3B2E" font-size="15.5" font-weight="800">MUNA Web App</text>
-    <text x="365" y="116" text-anchor="middle" fill="#5A7268" font-size="12">Collectors &amp; Artists</text>
+    <text x="365" y="116" text-anchor="middle" fill="#5A7268" font-size="12">Monolithic Frontend (React)</text>
   </g>
 
   <g filter="url(#shadow)">
     <rect x="680" y="68" width="310" height="64" rx="14" fill="#0C3B2E"/>
     <text x="835" y="96" text-anchor="middle" fill="#FFBA00" font-size="16" font-weight="800">API Gateway</text>
-    <text x="835" y="116" text-anchor="middle" fill="#D5EAE0" font-size="12">Routing · Auth · Rate Limit</text>
+    <text x="835" y="116" text-anchor="middle" fill="#D5EAE0" font-size="12">API Layer (Proxy) · Auth · Rate Limit</text>
   </g>
 
   <line x1="480" y1="90" x2="672" y2="90" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <text x="576" y="82" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Sync HTTP</text>
+  <text x="576" y="82" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Sync REST</text>
 
   <line x1="676" y1="114" x2="488" y2="114" stroke="#2B6CB0" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arr-ws)"/>
   <text x="582" y="131" text-anchor="middle" fill="#2B6CB0" font-size="11.5" font-weight="700">Real-Time Push (WS)</text>
@@ -128,8 +128,8 @@
   <!-- Event Bus Bar -->
   <g filter="url(#shadow)">
     <rect x="52" y="494" width="1136" height="68" rx="16" fill="#FFF7EC" stroke="#B46617" stroke-width="2.5"/>
-    <text x="620" y="525" text-anchor="middle" fill="#8A480D" font-size="17" font-weight="800">RabbitMQ — Asynchronous Event Bus (auction.events + DLQ)</text>
-    <text x="620" y="547" text-anchor="middle" fill="#6F4416" font-size="12.5">All cross-service communication is decoupled via asynchronous domain events · Zero shared databases</text>
+    <text x="620" y="525" text-anchor="middle" fill="#8A480D" font-size="17" font-weight="800">RabbitMQ - Event Broker (Broker Topology · Pub/Sub + DLQ)</text>
+    <text x="620" y="547" text-anchor="middle" fill="#6F4416" font-size="12.5">Choreography via asynchronous domain events · Database per service (strict data isolation)</text>
   </g>
 
   <!-- Legend -->
