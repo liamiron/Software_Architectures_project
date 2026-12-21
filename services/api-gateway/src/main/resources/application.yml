@@ -1,6 +1,10 @@
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
   cloud:
     gateway:
       server:
@@ -13,7 +17,6 @@ spring:
                   - "http://127.0.0.1:3000"
                 allowedMethods: "*"
                 allowedHeaders: "*"
-          # Milestone 1: health routes only. Business routes (/api/**, WebSockets) arrive in M8.
           routes:
             - id: catalog-health
               uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
@@ -39,6 +42,19 @@ spring:
                 - Path=/health/payment
               filters:
                 - SetPath=/actuator/health
+            # Milestone 8: catalog artworks (MinIO), active search/create, and server-side watchlist.
+            - id: catalog-artworks
+              uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/artworks,/api/artworks/**
+            - id: catalog-auctions
+              uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/auctions,/api/catalog/auctions/**
+            - id: catalog-watchlist
+              uri: ${CATALOG_SERVICE_URL:http://catalog-service:8080}
+              predicates:
+                - Path=/api/watchlist,/api/watchlist/**
             # Milestone 2: bidding routes & Swagger UI (internal seeding endpoints are intentionally NOT exposed).
             - id: bidding-bids
               uri: ${BIDDING_SERVICE_URL:http://bidding-service:8080}
@@ -67,6 +83,14 @@ spring:
               uri: ${NOTIFICATION_WS_URL:ws://notification-service:8080}
               predicates:
                 - Path=/ws/notifications/**
+
+gateway:
+  auth:
+    token-prefix: "muna:"
+    require-writes: ${GATEWAY_AUTH_REQUIRE_WRITES:false}
+  rate-limit:
+    enabled: ${GATEWAY_RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${GATEWAY_RATE_LIMIT_RPM:600}
 
 server:
   port: 8080

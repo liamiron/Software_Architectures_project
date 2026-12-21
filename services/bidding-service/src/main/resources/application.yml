@@ -27,6 +27,9 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
   # --- Real-time Pub/Sub for stateless multi-replica WebSocket fan-out (ADR-003).
   data:
     redis:

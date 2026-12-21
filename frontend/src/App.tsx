@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ApiError,
   AuctionState,
+  CatalogAuctionItem,
+  CatalogSearchParams,
   NotificationItem,
+  addToWatchlist,
   buildNotificationWebSocketUrl,
+  createCatalogAuction,
   fetchAuction,
+  fetchCatalogAuction,
+  fetchCatalogAuctions,
   fetchNotifications,
+  fetchWatchlist,
   markAllNotificationsRead,
   markNotificationRead,
-  seedTestAuction,
+  removeFromWatchlist,
+  uploadArtwork,
 } from './api';
-import {
-  CURATED_LOTS,
-  CuratedLotMeta,
-  loadCustomLots,
-  loadWatchlist,
-  saveCustomLot,
-  saveWatchlist,
-} from './catalogData';
+import { CURATED_LOTS, CuratedLotMeta } from './catalogData';
 import { AuctionRoomView } from './components/AuctionRoomView';
 import { CatalogView, LiveLot } from './components/CatalogView';
 import { NotificationsOverlay } from './components/NotificationsOverlay';
@@ -38,14 +38,50 @@ function syncUrl(auctionId: string) {
   window.history.replaceState({}, '', url.toString());
 }
 
+function toLiveLot(item: CatalogAuctionItem, serverTimeUtc: string): LiveLot {
+  return {
+    auctionId: item.auctionId,
+    lotNumber: item.lotNumber,
+    title: item.title,
+    artistName: item.artistName,
+    artistId: item.artistId,
+    medium: item.medium,
+    dimensions: item.dimensions,
+    description: item.description,
+    imageUrl: item.imageUrl,
+    defaultStartingPrice: item.startingPrice,
+    defaultReservePrice: item.reservePrice,
+    defaultDurationMinutes: 60,
+    state: {
+      auctionId: item.auctionId,
+      artistId: item.artistId,
+      startingPrice: item.startingPrice,
+      reservePrice: item.reservePrice,
+      currentPrice: item.currentPrice,
+      highestBidderId: item.highestBidderId,
+      bidCount: item.bidCount,
+      status: item.status,
+      startTimeUtc: item.startTimeUtc,
+      endTimeUtc: item.endTimeUtc,
+      serverTimeUtc,
+    },
+  };
+}
+
 export function App() {
   const [collectorName, setCollectorName] = useState<string>('Maya Rivera');
   const [debouncedCollectorName, setDebouncedCollectorName] = useState<string>('Maya Rivera');
   const [activeAuctionId, setActiveAuctionId] = useState<string>(getAuctionIdFromUrl);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
-  const [customLots, setCustomLots] = useState<CuratedLotMeta[]>(loadCustomLots);
-  const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist);
-  const [statesById, setStatesById] = useState<Record<string, AuctionState>>({});
+
+  const [catalogItems, setCatalogItems] = useState<CatalogAuctionItem[]>([]);
+  const [catalogServerTimeUtc, setCatalogServerTimeUtc] = useState<string>(() => new Date().toISOString());
+  const [totalActiveCount, setTotalActiveCount] = useState<number>(0);
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [searchParams, setSearchParams] = useState<CatalogSearchParams>({ page: 0, size: 12 });
+  const [activeCatalogItem, setActiveCatalogItem] = useState<CatalogAuctionItem | null>(null);
+
+  const [watchlist, setWatchlist] = useState<string[]>([]);
   const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -54,72 +90,68 @@ export function App() {
   const [activeToast, setActiveToast] = useState<NotificationItem | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const allMeta = useMemo(() => [...customLots, ...CURATED_LOTS], [customLots]);
-
-  // Ensure curated gallery lots exist in bidding-service (idempotent: 409 means already seeded)
-  // and hydrate their live prices + server UTC offset.
-  useEffect(() => {
-    let cancelled = false;
-
-    async function bootstrapCatalog() {
-      const results = await Promise.all(
-        allMeta.map(async (lot) => {
-          try {
-            return await fetchAuction(lot.auctionId);
-          } catch (err) {
-            if (err instanceof ApiError && err.status === 404) {
-              const now = Date.now();
-              try {
-                return await seedTestAuction({
-                  auctionId: lot.auctionId,
-                  artistId: lot.artistId,
-                  startingPrice: lot.defaultStartingPrice,
-                  reservePrice: lot.defaultReservePrice,
-                  startTimeUtc: new Date(now - 5_000).toISOString(),
-                  endTimeUtc: new Date(now + lot.defaultDurationMinutes * 60_000).toISOString(),
-                });
-              } catch {
-                return await fetchAuction(lot.auctionId).catch(() => null);
-              }
-            }
-            return null;
-          }
-        }),
-      );
-
-      if (cancelled) return;
-      const map: Record<string, AuctionState> = {};
-      for (const st of results) {
-        if (st) {
-          map[st.auctionId] = st;
-        }
-      }
-      setStatesById(map);
-      const firstState = results.find((r): r is AuctionState => r !== null);
-      if (firstState) {
-        setServerOffsetMs(computeServerOffsetMs(firstState.serverTimeUtc));
-      }
-    }
-
-    bootstrapCatalog();
-    return () => {
-      cancelled = true;
-    };
-  }, [allMeta]);
-
-  // Tick unified UTC clock & catalog countdowns every second.
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // Debounce collector name changes so typing does not open/close a WebSocket on every keystroke.
+  // Debounce collector name changes so typing does not open/close WebSockets on every keystroke.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedCollectorName(collectorName.trim());
     }, 450);
     return () => window.clearTimeout(timer);
   }, [collectorName]);
+
+  // Fetch active-only, server-side searched/filtered catalog listings from catalog-service.
+  const loadCatalog = useCallback(async (params: CatalogSearchParams) => {
+    setCatalogLoading(true);
+    try {
+      const page = await fetchCatalogAuctions(params);
+      setCatalogItems(page.items);
+      setCatalogServerTimeUtc(page.serverTimeUtc);
+      setServerOffsetMs(computeServerOffsetMs(page.serverTimeUtc));
+      if (!params.q && !params.style && !params.endingSoon && !params.watchlistUserId) {
+        setTotalActiveCount(page.totalElements);
+      }
+    } catch {
+      // Keep previous list if backend is temporarily restarting.
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeAuctionId) {
+      loadCatalog(searchParams);
+    }
+  }, [activeAuctionId, searchParams, loadCatalog]);
+
+  // Hydrate catalog metadata when entering an auction directly via URL or notification.
+  useEffect(() => {
+    if (!activeAuctionId) {
+      setActiveCatalogItem(null);
+      return;
+    }
+    const existing = catalogItems.find((i) => i.auctionId === activeAuctionId);
+    if (existing) {
+      setActiveCatalogItem(existing);
+      return;
+    }
+    fetchCatalogAuction(activeAuctionId)
+      .then(setActiveCatalogItem)
+      .catch(() => setActiveCatalogItem(null));
+  }, [activeAuctionId, catalogItems]);
+
+  // Fetch server-side watchlist for the active collector.
+  useEffect(() => {
+    const userId = debouncedCollectorName;
+    if (!userId) return;
+    fetchWatchlist(userId)
+      .then(setWatchlist)
+      .catch(() => {});
+  }, [debouncedCollectorName]);
+
+  // Tick catalog countdowns every second.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Load notification history and subscribe to stateless < 1s WebSocket alerts.
   useEffect(() => {
@@ -136,9 +168,7 @@ export function App() {
         setNotifications(feed.notifications);
         setUnreadCount(feed.unreadCount);
       })
-      .catch(() => {
-        // Silent fallback if notification-service is temporarily restarting.
-      });
+      .catch(() => {});
 
     function connect() {
       if (cancelled) return;
@@ -189,12 +219,8 @@ export function App() {
   }, [debouncedCollectorName]);
 
   const liveLots: LiveLot[] = useMemo(
-    () =>
-      allMeta.map((meta) => ({
-        ...meta,
-        state: statesById[meta.auctionId] ?? null,
-      })),
-    [allMeta, statesById],
+    () => catalogItems.map((item) => toLiveLot(item, catalogServerTimeUtc)),
+    [catalogItems, catalogServerTimeUtc],
   );
 
   const handleEnterStudio = useCallback((auctionId: string) => {
@@ -209,19 +235,36 @@ export function App() {
     setActiveAuctionId('');
   }, []);
 
-  const handleToggleWatchlist = useCallback((auctionId: string) => {
-    setWatchlist((prev) => {
-      const next = prev.includes(auctionId)
-        ? prev.filter((id) => id !== auctionId)
-        : [...prev, auctionId];
-      saveWatchlist(next);
-      return next;
-    });
-  }, []);
+  const handleToggleWatchlist = useCallback(
+    (auctionId: string) => {
+      const userId = collectorName.trim() || 'Maya Rivera';
+      const currentlySaved = watchlist.includes(auctionId);
+      setWatchlist((prev) =>
+        currentlySaved ? prev.filter((id) => id !== auctionId) : [...prev, auctionId],
+      );
+      const req = currentlySaved
+        ? removeFromWatchlist(auctionId, userId)
+        : addToWatchlist(auctionId, userId);
+      req.catch(() => {});
+    },
+    [collectorName, watchlist],
+  );
 
   const handleStateUpdated = useCallback((state: AuctionState) => {
-    setStatesById((prev) => ({ ...prev, [state.auctionId]: state }));
     setServerOffsetMs(computeServerOffsetMs(state.serverTimeUtc));
+    setCatalogItems((prev) =>
+      prev.map((item) =>
+        item.auctionId === state.auctionId
+          ? {
+              ...item,
+              currentPrice: state.currentPrice,
+              highestBidderId: state.highestBidderId,
+              bidCount: state.bidCount,
+              status: state.status,
+            }
+          : item,
+      ),
+    );
   }, []);
 
   const handleCreateLot = useCallback(
@@ -230,37 +273,63 @@ export function App() {
       artistName: string;
       medium: string;
       imageUrl: string;
+      customFile: File | null;
       startingPrice: number;
       reservePrice: number;
       durationSec: number;
     }) => {
+      const userId = collectorName.trim() || 'Maya Rivera';
+      let fileBlob: Blob;
+      let filename: string;
+      if (input.customFile) {
+        fileBlob = input.customFile;
+        filename = input.customFile.name;
+      } else {
+        const res = await fetch(input.imageUrl);
+        fileBlob = await res.blob();
+        filename = input.imageUrl.split('/').pop() || 'artwork.jpg';
+      }
+
+      const uploaded = await uploadArtwork(
+        {
+          file: fileBlob,
+          filename,
+          title: input.title,
+          artistName: input.artistName,
+          medium: input.medium,
+          style: input.medium,
+        },
+        userId,
+      );
+
       const now = Date.now();
-      const created = await seedTestAuction({
-        artistId: input.artistName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'studio-muna',
-        startingPrice: input.startingPrice,
-        reservePrice: input.reservePrice,
-        startTimeUtc: new Date(now - 5_000).toISOString(),
-        endTimeUtc: new Date(now + input.durationSec * 1000).toISOString(),
-      });
-      const newMeta: CuratedLotMeta = {
-        auctionId: created.auctionId,
-        lotNumber: `LOT 0${allMeta.length + 1}`,
-        title: input.title,
-        artistName: input.artistName,
-        artistId: created.artistId,
-        medium: input.medium,
-        dimensions: '24 × 36 in',
-        description: `Original ${input.medium.toLowerCase()} artwork by ${input.artistName}, shipped directly from the studio.`,
-        imageUrl: input.imageUrl,
-        defaultStartingPrice: input.startingPrice,
-        defaultReservePrice: input.reservePrice,
-        defaultDurationMinutes: Math.max(1, Math.round(input.durationSec / 60)),
-      };
-      setCustomLots(saveCustomLot(newMeta));
-      setStatesById((prev) => ({ ...prev, [created.auctionId]: created }));
+      const created = await createCatalogAuction(
+        {
+          artworkId: uploaded.artworkId,
+          startingPrice: input.startingPrice,
+          reservePrice: input.reservePrice,
+          startTimeUtc: new Date(now - 5_000).toISOString(),
+          endTimeUtc: new Date(now + input.durationSec * 1000).toISOString(),
+        },
+        userId,
+      );
+
+      // Wait briefly for RabbitMQ auction.created -> bidding-service propagation.
+      for (let i = 0; i < 12; i++) {
+        try {
+          await fetchAuction(created.auctionId);
+          break;
+        } catch {
+          await new Promise((r) => window.setTimeout(r, 150));
+        }
+      }
+
+      setActiveCatalogItem(created);
+      setCatalogItems((prev) => [created, ...prev]);
+      setTotalActiveCount((c) => c + 1);
       handleEnterStudio(created.auctionId);
     },
-    [allMeta.length, handleEnterStudio],
+    [collectorName, handleEnterStudio],
   );
 
   const handleSelectNotification = useCallback(
@@ -268,7 +337,9 @@ export function App() {
       setNotificationsOpen(false);
       if (!item.broadcast && !item.read) {
         setNotifications((prev) =>
-          prev.map((n) => (n.id === item.id ? { ...n, read: true, readAtUtc: new Date().toISOString() } : n)),
+          prev.map((n) =>
+            n.id === item.id ? { ...n, read: true, readAtUtc: new Date().toISOString() } : n,
+          ),
         );
         setUnreadCount((c) => Math.max(0, c - 1));
         markNotificationRead(item.id, collectorName.trim()).catch(() => {});
@@ -306,21 +377,35 @@ export function App() {
   );
 
   if (activeAuctionId) {
-    const activeLot: CuratedLotMeta =
-      allMeta.find((m) => m.auctionId === activeAuctionId) ?? {
-        auctionId: activeAuctionId,
-        lotNumber: 'LIVE LOT',
-        title: 'Live Studio Artwork',
-        artistName: statesById[activeAuctionId]?.artistId ?? 'MUNA Artist',
-        artistId: statesById[activeAuctionId]?.artistId ?? 'muna-artist',
-        medium: 'Original Painting',
-        dimensions: 'Studio Edition',
-        description: 'Direct-from-artist original painting available for live UTC bidding.',
-        imageUrl: CURATED_LOTS[0].imageUrl,
-        defaultStartingPrice: 100,
-        defaultReservePrice: 150,
-        defaultDurationMinutes: 10,
-      };
+    const activeLot: CuratedLotMeta = activeCatalogItem
+      ? {
+          auctionId: activeCatalogItem.auctionId,
+          lotNumber: activeCatalogItem.lotNumber,
+          title: activeCatalogItem.title,
+          artistName: activeCatalogItem.artistName,
+          artistId: activeCatalogItem.artistId,
+          medium: activeCatalogItem.medium,
+          dimensions: activeCatalogItem.dimensions,
+          description: activeCatalogItem.description,
+          imageUrl: activeCatalogItem.imageUrl,
+          defaultStartingPrice: activeCatalogItem.startingPrice,
+          defaultReservePrice: activeCatalogItem.reservePrice,
+          defaultDurationMinutes: 60,
+        }
+      : {
+          auctionId: activeAuctionId,
+          lotNumber: 'LIVE LOT',
+          title: 'Live Studio Artwork',
+          artistName: 'MUNA Artist',
+          artistId: 'muna-artist',
+          medium: 'Original Painting',
+          dimensions: 'Studio Edition',
+          description: 'Direct-from-artist original painting available for live UTC bidding.',
+          imageUrl: CURATED_LOTS[0].imageUrl,
+          defaultStartingPrice: 100,
+          defaultReservePrice: 150,
+          defaultDurationMinutes: 10,
+        };
 
     if (checkoutOpen) {
       return (
@@ -359,11 +444,14 @@ export function App() {
     <>
       <CatalogView
         lots={liveLots}
+        totalActiveCount={totalActiveCount}
+        loading={catalogLoading}
         watchlist={watchlist}
         collectorName={collectorName}
         onChangeCollectorName={setCollectorName}
         serverOffsetMs={serverOffsetMs}
         nowMs={nowMs}
+        onSearchChange={setSearchParams}
         onToggleWatchlist={handleToggleWatchlist}
         onEnterStudio={handleEnterStudio}
         unreadCount={unreadCount}

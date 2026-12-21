@@ -39,4 +39,21 @@ public class AuctionManagementService {
         Auction auction = Auction.openNew(auctionId, artistId, startingPrice, reservePrice, startTimeUtc, endTimeUtc);
         return auctionRepository.save(auction);
     }
+
+    /** Idempotent entry point invoked by the {@code auction.created} RabbitMQ consumer. */
+    @Transactional
+    public boolean registerAuctionIfAbsent(
+            UUID auctionId,
+            String artistId,
+            BigDecimal startingPrice,
+            BigDecimal reservePrice,
+            Instant startTimeUtc,
+            Instant endTimeUtc) {
+        if (auctionRepository.existsById(auctionId)) {
+            return false;
+        }
+        Auction auction = Auction.openNew(auctionId, artistId, startingPrice, reservePrice, startTimeUtc, endTimeUtc);
+        auctionRepository.save(auction);
+        return true;
+    }
 }

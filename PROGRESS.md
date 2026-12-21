@@ -14,7 +14,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M5 | Walking UI (Accessible React Live Auction Room — MUNA) | ✅ Done |
 | M6 | Payment service (idempotent, append-only audit) + UI status | ✅ Done |
 | M7 | Notification service (< 1 s live alerts, zero-fanout broadcasts) + UI bell & toasts | ✅ Done |
-| M8 | Catalog service (MinIO, read cache, watchlist) + full UI & gateway | ⏳ Planned |
+| M8 | Catalog service (SeaweedFS S3, Redis cache, server-side search, watchlist) + full UI & gateway | ✅ Done |
 | M9 | Anti-sniping / soft-close countdown extension (3-second rule) | ⏳ Planned |
 | M10 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
 
@@ -90,6 +90,19 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] JaCoCo `>= 85%` coverage gate passing (**92.41%** line coverage, **94.98%** instruction coverage) across 17/17 tests (real PostgreSQL + RabbitMQ + Redis Testcontainers)
 - [x] Live end-to-end verification (`scripts/verify-m7.ps1`) against running Docker Compose stack
 
+## M8 checklist
+
+- [x] Added `chrislusf/seaweedfs:3.85` (`object-storage`) S3-compatible object storage container on `data` network for high-resolution artwork images (never stored in PostgreSQL)
+- [x] Flyway `V2__catalog_schema.sql`: `artworks`, `catalog_auctions`, `watchlist_items`, and transactional `outbox_events` in isolated `catalog_db`
+- [x] Hexagonal layering in `catalog-service` + ArchUnit fitness tests (layering, pure domain, zero cycles, no mutable static state)
+- [x] `POST /api/artworks` multipart upload to S3 + `GET /api/artworks/{id}/image` streaming + startup curated gallery seeding (4 MUNA paintings including 60-day anchor lot)
+- [x] `POST /api/auctions` + transactional outbox (`auction.created`) consumed idempotently by `bidding-service` (`bidding.auction.created` quorum queue)
+- [x] `GET /api/auctions` **server-side search (`q`), style/price/closing-time/watchlist filters, pagination, and active/OPEN-only filtering** + O(1) versioned Redis read cache invalidated on `auction.created`, `bid.placed`, and `auction.closed`
+- [x] Server-side watchlist CRUD (`GET/POST/DELETE /api/watchlist`) replacing browser `localStorage`
+- [x] `api-gateway` catalog routes, Bearer token auth filter (`Bearer muna:<userId>`), and Redis-backed sliding-window rate limiter (`X-RateLimit-*` + `429`)
+- [x] Full MUNA React UI wired to `catalog-service` (removed temporary `/dev-seed/auctions` proxy; added real image file upload in Sell Art)
+- [x] JaCoCo `>= 85%` coverage gate passing (**89.42%** line coverage, **88.08%** instruction coverage) across 11/11 tests + live `scripts/verify-m8.ps1`
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -102,7 +115,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Message broker | RabbitMQ 4.1 (management), quorum queues | M1 | Spec-mandated; durable topic exchange + DLX |
 | Integration testing | Testcontainers 2.x, JUnit 5, AssertJ | M1 | Real containers, no in-memory fakes (guardrail 7) |
 | Pub/Sub + read cache | Redis 7.2 (alpine) | M4 | Stateless WebSocket fan-out across replicas; catalog cache in M8 |
-| Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M8 | S3-compatible local image storage |
+| Object storage | SeaweedFS 3.85 (S3 gateway, `io.minio:minio:8.5.17` SDK) | M8 | S3-compatible local high-res image storage (Docker Hub fallback after MinIO image deprecation) |
 | Load testing | k6 (planned) | M10 | Scriptable spike tests with p95/p99 thresholds |
 | Architecture tests | ArchUnit 1.4.0 | M2 | Layering, no-cycle, and statelessness fitness functions |
 | Coverage | JaCoCo 0.8.12 | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |

@@ -4,18 +4,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Real, containerized infrastructure for integration tests (AGENTS.md guardrail 7).
- *
- * <p>The containers are provisioned with the SAME init script and broker definitions
- * that {@code docker-compose.yml} uses, so tests exercise the real per-service roles,
- * databases, vhost and users instead of permissive defaults.
- * Containers are started once per test JVM and reaped by Testcontainers afterwards.
+ * Real, containerized infrastructure for catalog-service integration tests:
+ * PostgreSQL 17, RabbitMQ 4.1, Redis 7.2, and MinIO (pinned tag).
  */
 final class InfrastructureContainers {
 
@@ -35,15 +33,26 @@ final class InfrastructureContainers {
                     MountableFile.forHostPath(REPO_ROOT.resolve("infra/rabbitmq/definitions.json")),
                     "/etc/rabbitmq/definitions.json");
 
+    @SuppressWarnings("resource")
+    static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.2-alpine"))
+            .withExposedPorts(6379);
+
+    @SuppressWarnings("resource")
+    static final GenericContainer<?> MINIO = new GenericContainer<>(
+            DockerImageName.parse("chrislusf/seaweedfs:3.85"))
+            .withCommand("server", "-s3", "-s3.port=9000", "-dir=/data", "-master.volumeSizeLimitMB=128")
+            .withExposedPorts(9000)
+            .waitingFor(Wait.forListeningPort());
+
     static {
         POSTGRES.start();
         RABBITMQ.start();
+        REDIS.start();
+        MINIO.start();
     }
 
-    private InfrastructureContainers() {
-    }
+    private InfrastructureContainers() {}
 
-    /** Points the Spring context at the containers using this service's OWN credentials. */
     static void register(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> jdbcUrl(SERVICE_KEY));
         registry.add("spring.datasource.username", () -> SERVICE_KEY + "_user");
@@ -53,6 +62,12 @@ final class InfrastructureContainers {
         registry.add("spring.rabbitmq.username", () -> SERVICE_KEY);
         registry.add("spring.rabbitmq.password", () -> SERVICE_KEY + "_pw");
         registry.add("spring.rabbitmq.virtual-host", () -> "auction");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("catalog.storage.endpoint", () -> "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000));
+        registry.add("catalog.storage.access-key", () -> "minioadmin");
+        registry.add("catalog.storage.secret-key", () -> "minioadmin");
+        registry.add("catalog.seed.enabled", () -> "false");
     }
 
     static String jdbcUrl(String serviceKey) {

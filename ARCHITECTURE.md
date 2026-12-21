@@ -291,3 +291,56 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* The Software Architect decided email notifications are unnecessary for MUNA's collector experience and add unnecessary operational weight.
 * *Decision:* Deliver instant `< 1s` in-app WebSocket alerts + persisted notification history in `notification_db`, omitting an SMTP/Mailpit container to maximize architectural simplicity.
 * *Trade-off:* Offline users see missed alerts the next time they open MUNA's bell drawer rather than receiving an external email, keeping the Docker topology lean (no extra container).
+
+
+---
+
+## Milestone 8 — Catalog Service, S3 Object Storage, Server-Side Search & Gateway Hardening
+
+### End-to-End Catalog, Object Storage & Event Sync Flow
+
+```text
+  MUNA UI (Sell Art / Search / Watchlist)
+         │  HTTP + Bearer muna:<userId>
+         ▼
+  [ api-gateway ] ── Token Auth Filter + Redis Rate Limiter (X-RateLimit-* / 429)
+         │
+         ├──► [ catalog-service ]
+         │       ├── SeaweedFS S3 (object-storage:9000) ── high-res artwork binaries (never in DB)
+         │       ├── PostgreSQL catalog_db ── artworks, catalog_auctions, watchlist_items, outbox_events
+         │       ├── Redis Read Cache (catalog:search:v<epoch>:*) ── O(1) INCR invalidation (< 500ms)
+         │       ├── Outbox Relay ──► RabbitMQ auction.created ──► [ bidding-service ]
+         │       └── Consumer (catalog.auction.events) ◄── bid.placed, auction.closed ◄── [ bidding-service ]
+         └──► [ bidding-service ] (live bids & WebSocket room)
+```
+
+### Key Code References
+
+* **Domain, Schema & Server-Side Search:**
+  * [V2__catalog_schema.sql](services/catalog-service/src/main/resources/db/migration/V2__catalog_schema.sql) — `artworks`, `catalog_auctions` (indexed on `(status, end_time_utc)` and `current_price`), `watchlist_items`, and `outbox_events`.
+  * [CatalogService.java](services/catalog-service/src/main/java/com/artauction/catalog/application/CatalogService.java) & [JpaCatalogRepositories.java](services/catalog-service/src/main/java/com/artauction/catalog/infrastructure/persistence/JpaCatalogRepositories.java) — server-side active/OPEN-only filtering (`status = 'OPEN' AND end_time_utc > serverNowUtc`), full-dataset `q` search across title/artist/medium/style, style/price/closing-time/watchlist filters, and pagination.
+* **Object Storage & Read Cache:**
+  * [MinioObjectStorageAdapter.java](services/catalog-service/src/main/java/com/artauction/catalog/infrastructure/storage/MinioObjectStorageAdapter.java) — S3-compatible upload & streaming against containerized `chrislusf/seaweedfs:3.85`.
+  * [RedisCatalogCacheAdapter.java](services/catalog-service/src/main/java/com/artauction/catalog/infrastructure/cache/RedisCatalogCacheAdapter.java) — versioned Redis cache (`catalog:cache:version`) evicted atomically in O(1) via `INCR` on `auction.created`, `bid.placed`, and `auction.closed`.
+  * [CuratedGallerySeeder.java](services/catalog-service/src/main/java/com/artauction/catalog/infrastructure/seed/CuratedGallerySeeder.java) — idempotent first-boot seeding of 4 curated MUNA paintings into S3 + `catalog_db` (including a 60-day anchor lot).
+* **Cross-Service Event Wiring:**
+  * [CatalogOutboxRelay.java](services/catalog-service/src/main/java/com/artauction/catalog/application/CatalogOutboxRelay.java) & [CatalogEventsListener.java](services/catalog-service/src/main/java/com/artauction/catalog/infrastructure/messaging/CatalogEventsListener.java) — publishes `auction.created` with publisher confirms and consumes `bid.placed` / `auction.closed`.
+  * [BiddingRabbitConfig.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/messaging/BiddingRabbitConfig.java) & [AuctionCreatedListener.java](services/bidding-service/src/main/java/com/artauction/bidding/infrastructure/messaging/AuctionCreatedListener.java) — consumes `auction.created` idempotently into `bidding_db`.
+* **Gateway Auth, Rate Limiting & Full UI:**
+  * [GatewayTokenAuthFilter.java](services/api-gateway/src/main/java/com/artauction/gateway/GatewayTokenAuthFilter.java) & [GatewayRedisRateLimitFilter.java](services/api-gateway/src/main/java/com/artauction/gateway/GatewayRedisRateLimitFilter.java) — Bearer token validation (`401` on malformed tokens) and Redis sliding-window rate limiting (`X-RateLimit-*`, `429`).
+  * [CatalogView.tsx](frontend/src/components/CatalogView.tsx), [App.tsx](frontend/src/App.tsx), & [nginx.conf](frontend/nginx.conf) — full server-side catalog search/filtering, server-side watchlist, real image upload to S3, and removal of temporary `/dev-seed/auctions`.
+* **Tests & Verification:**
+  * [CatalogArchitectureTest.java](services/catalog-service/src/test/java/com/artauction/catalog/CatalogArchitectureTest.java) & [CatalogIntegrationTest.java](services/catalog-service/src/test/java/com/artauction/catalog/CatalogIntegrationTest.java) — real PostgreSQL + RabbitMQ + Redis + SeaweedFS S3 Testcontainers tests (**11/11 passed**, **89.42%** line coverage, gate `>= 85%`).
+  * [verify-m8.ps1](scripts/verify-m8.ps1) — live end-to-end verification across S3 upload, `auction.created` → `bidding-service`, server-side search, `bid.placed` cache invalidation, watchlist CRUD, and gateway auth/rate limiting.
+
+### ADRs (Milestone 8)
+
+**ADR-018: SeaweedFS 3.85 (S3 Gateway) as Local Object Storage**
+* *Context:* `AGENTS.md` guardrail 5 requires dedicated local containerized object storage for high-resolution images; MinIO's public Docker Hub image (`minio/minio`) was removed from Docker Hub.
+* *Decision:* Deploy `chrislusf/seaweedfs:3.85` running its built-in S3 gateway (`-s3 -s3.port=9000`) on the internal `data` network, accessed via standard S3 API (`io.minio:minio:8.5.17`) and streamed through `catalog-service` + `api-gateway` with 24h HTTP `Cache-Control`.
+* *Trade-off:* SeaweedFS is lighter than MinIO, 100% open-source and Docker-Hub hosted, and S3-compatible so swapping to any other S3 store requires zero application code changes.
+
+**ADR-019: Server-Side Search & Active-Only Filtering with Versioned Redis Cache**
+* *Context:* Client-side filtering breaks down when many open auctions exist (only a page is shown in the UI) and caused an initial-load flash of closed lots.
+* *Decision:* Execute active-only filtering (`status = 'OPEN' AND end_time_utc > serverNowUtc`), keyword search (`q`), style/price/closing-time/watchlist filters, and pagination in PostgreSQL inside `catalog-service`, cached in Redis under a monotonic version key (`catalog:cache:version`) incremented in O(1) on every `auction.created`, `bid.placed`, or `auction.closed`.
+* *Trade-off:* Any bid or close invalidates cached catalog pages globally (simple O(1) `INCR` with no stale prices), while browsing between updates stays `< 50ms` (far below the `< 500ms` SLO).

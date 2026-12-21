@@ -68,9 +68,22 @@ services:
     image: redis:7.2-alpine
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    networks: [data]
+    networks: [data, edge]        # shared Pub/Sub + read cache + gateway rate limiter (postgres/rabbit/minio stay data-only)
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  object-storage:
+    image: chrislusf/seaweedfs:3.85
+    restart: unless-stopped
+    command: ["server", "-s3", "-s3.port=9000", "-dir=/data", "-master.volumeSizeLimitMB=128"]
+    volumes:
+      - object-storage-data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -79,8 +92,20 @@ services:
   catalog-service:
     <<: *spring-service
     build: { context: ., args: { SERVICE: catalog-service } }
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      object-storage:
+        condition: service_healthy
     environment:
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog_pw}
+      MINIO_ENDPOINT: http://object-storage:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
 
   bidding-service:
     <<: *spring-service
@@ -124,6 +149,7 @@ services:
       - "8080:8080"               # the ONLY backend application port published to the host
     networks: [edge]              # cannot reach postgres/rabbitmq/redis at all
     depends_on:
+      redis: { condition: service_healthy }
       catalog-service: { condition: service_healthy }
       bidding-service: { condition: service_healthy }
       notification-service: { condition: service_healthy }
@@ -157,3 +183,4 @@ networks:
 volumes:
   postgres-data:
   rabbitmq-data:
+  object-storage-data:

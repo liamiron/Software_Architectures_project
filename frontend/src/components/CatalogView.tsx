@@ -1,5 +1,5 @@
-import { FormEvent, useMemo, useState } from 'react';
-import { AuctionState } from '../api';
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
+import { AuctionState, CatalogSearchParams } from '../api';
 import { ARTWORK_PRESETS, CuratedLotMeta } from '../catalogData';
 import { formatCompactDuration, formatMoney, remainingSeconds } from '../time';
 
@@ -9,11 +9,14 @@ export interface LiveLot extends CuratedLotMeta {
 
 interface CatalogViewProps {
   lots: LiveLot[];
+  totalActiveCount: number;
+  loading: boolean;
   watchlist: string[];
   collectorName: string;
   onChangeCollectorName: (name: string) => void;
   serverOffsetMs: number;
   nowMs: number;
+  onSearchChange: (params: CatalogSearchParams) => void;
   onToggleWatchlist: (auctionId: string) => void;
   onEnterStudio: (auctionId: string) => void;
   unreadCount: number;
@@ -23,6 +26,7 @@ interface CatalogViewProps {
     artistName: string;
     medium: string;
     imageUrl: string;
+    customFile: File | null;
     startingPrice: number;
     reservePrice: number;
     durationSec: number;
@@ -41,11 +45,14 @@ function initialsFor(name: string): string {
 
 export function CatalogView({
   lots,
+  totalActiveCount,
+  loading,
   watchlist,
   collectorName,
   onChangeCollectorName,
   serverOffsetMs,
   nowMs,
+  onSearchChange,
   onToggleWatchlist,
   onEnterStudio,
   unreadCount,
@@ -61,52 +68,39 @@ export function CatalogView({
   const [artistName, setArtistName] = useState('Studio MUNA');
   const [medium, setMedium] = useState('Oil on Linen');
   const [selectedImageUrl, setSelectedImageUrl] = useState(ARTWORK_PRESETS[0].imageUrl);
+  const [customFile, setCustomFile] = useState<File | null>(null);
   const [startingPrice, setStartingPrice] = useState('250');
   const [reservePrice, setReservePrice] = useState('400');
   const [durationSec, setDurationSec] = useState('120');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Only show OPEN, non-expired auctions in the catalog.
-  const activeLots = useMemo(() => {
-    return lots.filter((lot) => {
-      if (!lot.state) return true;
-      if (lot.state.status === 'CLOSED') return false;
-      return remainingSeconds(lot.state.endTimeUtc, serverOffsetMs, nowMs) > 0;
-    });
-  }, [lots, serverOffsetMs, nowMs]);
-
-  const activeWatchlistCount = useMemo(
-    () => activeLots.filter((lot) => watchlist.includes(lot.auctionId)).length,
-    [activeLots, watchlist],
-  );
-
-  const filteredLots = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return activeLots.filter((lot) => {
-      if (navTab === 'watchlist' && !watchlist.includes(lot.auctionId)) {
-        return false;
-      }
-      if (filter === 'ending') {
-        const secs = lot.state ? remainingSeconds(lot.state.endTimeUtc, serverOffsetMs, nowMs) : 99999;
-        if (secs > 1800) return false;
-      }
-      if (filter === 'oil' && !lot.medium.toLowerCase().includes('oil')) {
-        return false;
-      }
-      if (q) {
-        const hay = `${lot.title} ${lot.artistName} ${lot.medium}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [activeLots, navTab, watchlist, filter, search, serverOffsetMs, nowMs]);
+  // Delegate search, filtering, and watchlist scoping to catalog-service (debounced for typing).
+  useEffect(() => {
+    if (navTab === 'sell') return;
+    const timer = window.setTimeout(() => {
+      onSearchChange({
+        q: search.trim() || undefined,
+        style: filter === 'oil' ? 'oil' : undefined,
+        endingSoon: filter === 'ending',
+        watchlistUserId: navTab === 'watchlist' ? collectorName.trim() || undefined : undefined,
+        page: 0,
+        size: 12,
+      });
+    }, search ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [navTab, filter, search, collectorName, onSearchChange]);
 
   const featuredLot =
-    navTab === 'live' && filter !== 'oil' && !search.trim()
-      ? filteredLots[0] ?? null
+    navTab === 'live' && filter === 'all' && !search.trim()
+      ? lots[0] ?? null
       : null;
-  const gridLots = (featuredLot ? filteredLots.slice(1) : filteredLots).slice(0, 3);
+  const gridLots = (featuredLot ? lots.slice(1) : lots).slice(0, 3);
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    setCustomFile(file);
+  }
 
   async function handleSellSubmit(e: FormEvent) {
     e.preventDefault();
@@ -118,10 +112,12 @@ export function CatalogView({
         artistName: artistName.trim() || 'Studio MUNA',
         medium: medium.trim() || 'Oil on Linen',
         imageUrl: selectedImageUrl,
+        customFile,
         startingPrice: Math.max(1, Number(startingPrice) || 100),
         reservePrice: Math.max(0, Number(reservePrice) || 150),
         durationSec: Math.max(20, Number(durationSec) || 120),
       });
+      setCustomFile(null);
       setNavTab('live');
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : 'Could not create auction.');
@@ -146,7 +142,7 @@ export function CatalogView({
             <span className="nav-pill-label">
               <span aria-hidden="true">🔨</span> Live Auctions
             </span>
-            <span className="nav-count nav-count--gold">{activeLots.length}</span>
+            <span className="nav-count nav-count--gold">{totalActiveCount}</span>
           </button>
 
           <button
@@ -157,7 +153,7 @@ export function CatalogView({
             <span className="nav-pill-label">
               <span aria-hidden="true">🔖</span> Watchlist
             </span>
-            <span className="nav-count nav-count--peach">{activeWatchlistCount}</span>
+            <span className="nav-count nav-count--peach">{watchlist.length}</span>
           </button>
         </nav>
 
@@ -253,10 +249,21 @@ export function CatalogView({
             <h1 className="section-title sell-title">List a New Live Lot</h1>
             <form className="sell-form" onSubmit={handleSellSubmit}>
               <div className="form-field form-field--full">
-                <span>Choose Artwork Image</span>
+                <div className="artwork-picker-head">
+                  <span>Choose Studio Image or Upload to MinIO</span>
+                  <label className="upload-pill">
+                    {customFile ? `📎 ${customFile.name}` : 'Upload Image…'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
                 <div className="artwork-picker" role="radiogroup" aria-label="Choose artwork image">
                   {ARTWORK_PRESETS.map((preset) => {
-                    const selected = selectedImageUrl === preset.imageUrl;
+                    const selected = !customFile && selectedImageUrl === preset.imageUrl;
                     return (
                       <button
                         key={preset.id}
@@ -264,7 +271,10 @@ export function CatalogView({
                         role="radio"
                         aria-checked={selected}
                         className={`artwork-option ${selected ? 'artwork-option--selected' : ''}`}
-                        onClick={() => setSelectedImageUrl(preset.imageUrl)}
+                        onClick={() => {
+                          setCustomFile(null);
+                          setSelectedImageUrl(preset.imageUrl);
+                        }}
                       >
                         <img src={preset.imageUrl} alt={preset.label} />
                         <span>{preset.label}</span>
@@ -337,7 +347,7 @@ export function CatalogView({
               )}
               <div className="form-field--full">
                 <button type="submit" className="btn-sage btn-full" disabled={creating}>
-                  {creating ? 'Opening Live Studio…' : 'Publish & Enter Live Studio'}
+                  {creating ? 'Uploading & Opening Studio…' : 'Publish & Enter Live Studio'}
                 </button>
               </div>
             </form>
@@ -348,7 +358,7 @@ export function CatalogView({
               <article className="featured-card" aria-label={`Featured lot: ${featuredLot.title}`}>
                 <div className="featured-media">
                   <img src={featuredLot.imageUrl} alt={featuredLot.title} />
-                  <span className="badge-featured">⚡ Featured · Ending Soon</span>
+                  <span className="badge-featured">⚡ Featured · Closing First</span>
                   <button
                     type="button"
                     className={`bookmark-btn ${watchlist.includes(featuredLot.auctionId) ? 'bookmark-btn--saved' : ''}`}
@@ -408,9 +418,13 @@ export function CatalogView({
               </h2>
             </div>
 
-            {gridLots.length === 0 ? (
+            {loading && lots.length === 0 ? (
               <div className="empty-card">
-                <p>No artworks match your current filter.</p>
+                <p>Loading live gallery…</p>
+              </div>
+            ) : gridLots.length === 0 ? (
+              <div className="empty-card">
+                <p>No active artworks match your current search or filter.</p>
               </div>
             ) : (
               <div className="lots-grid">

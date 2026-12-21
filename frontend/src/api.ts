@@ -86,6 +86,11 @@ export async function fetchBidHistory(auctionId: string): Promise<BidRecord[]> {
   return parseJsonOrThrow<BidRecord[]>(res);
 }
 
+function authHeaders(userId?: string): Record<string, string> {
+  const trimmed = userId?.trim();
+  return trimmed ? { Authorization: `Bearer muna:${trimmed}` } : {};
+}
+
 export async function placeBid(
   auctionId: string,
   bidderId: string,
@@ -93,7 +98,7 @@ export async function placeBid(
 ): Promise<PlaceBidResponse> {
   const res = await fetch(`/api/auctions/${encodeURIComponent(auctionId)}/bids`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(bidderId) },
     body: JSON.stringify({ bidderId, amount }),
   });
   return parseJsonOrThrow<PlaceBidResponse>(res);
@@ -142,7 +147,7 @@ export async function confirmPayment(
 ): Promise<PaymentRecord> {
   const res = await fetch(`/api/payments/${encodeURIComponent(auctionId)}/confirm`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(buyerId) },
     body: JSON.stringify({ buyerId, paymentMethod }),
   });
   return parseJsonOrThrow<PaymentRecord>(res);
@@ -201,4 +206,135 @@ export async function markAllNotificationsRead(userId: string): Promise<{ update
 export function buildNotificationWebSocketUrl(userId: string): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws/notifications/${encodeURIComponent(userId)}`;
+}
+
+// ============================================================================
+// CATALOG SERVICE API (Milestone 8: MinIO artworks, server-side search, watchlist)
+// ============================================================================
+
+export interface CatalogAuctionItem {
+  auctionId: string;
+  artworkId: string;
+  lotNumber: string;
+  title: string;
+  artistId: string;
+  artistName: string;
+  medium: string;
+  style: string;
+  dimensions: string;
+  description: string;
+  imageUrl: string;
+  startingPrice: number;
+  reservePrice: number;
+  currentPrice: number;
+  highestBidderId: string | null;
+  bidCount: number;
+  status: 'OPEN' | 'CLOSED';
+  startTimeUtc: string;
+  endTimeUtc: string;
+}
+
+export interface CatalogSearchPage {
+  items: CatalogAuctionItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  serverTimeUtc: string;
+}
+
+export interface CatalogSearchParams {
+  q?: string;
+  style?: string;
+  endingSoon?: boolean;
+  watchlistUserId?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function fetchCatalogAuctions(params: CatalogSearchParams = {}): Promise<CatalogSearchPage> {
+  const qs = new URLSearchParams();
+  if (params.q?.trim()) qs.set('q', params.q.trim());
+  if (params.style?.trim()) qs.set('style', params.style.trim());
+  if (params.endingSoon) qs.set('endingSoon', 'true');
+  if (params.watchlistUserId?.trim()) qs.set('watchlistUserId', params.watchlistUserId.trim());
+  qs.set('page', String(params.page ?? 0));
+  qs.set('size', String(params.size ?? 20));
+  const res = await fetch(`/api/auctions?${qs.toString()}`);
+  return parseJsonOrThrow<CatalogSearchPage>(res);
+}
+
+export async function fetchCatalogAuction(auctionId: string): Promise<CatalogAuctionItem> {
+  const res = await fetch(`/api/catalog/auctions/${encodeURIComponent(auctionId)}`);
+  return parseJsonOrThrow<CatalogAuctionItem>(res);
+}
+
+export async function uploadArtwork(
+  input: {
+    file: Blob;
+    filename: string;
+    title: string;
+    artistName: string;
+    medium: string;
+    style?: string;
+    dimensions?: string;
+    description?: string;
+  },
+  userId?: string,
+): Promise<{ artworkId: string; imageUrl: string }> {
+  const form = new FormData();
+  form.append('file', input.file, input.filename);
+  form.append('title', input.title);
+  form.append('artistName', input.artistName);
+  form.append('medium', input.medium);
+  if (input.style) form.append('style', input.style);
+  if (input.dimensions) form.append('dimensions', input.dimensions);
+  if (input.description) form.append('description', input.description);
+
+  const res = await fetch('/api/artworks', {
+    method: 'POST',
+    headers: authHeaders(userId),
+    body: form,
+  });
+  return parseJsonOrThrow<{ artworkId: string; imageUrl: string }>(res);
+}
+
+export async function createCatalogAuction(
+  payload: {
+    artworkId: string;
+    startingPrice: number;
+    reservePrice: number;
+    startTimeUtc: string;
+    endTimeUtc: string;
+  },
+  userId?: string,
+): Promise<CatalogAuctionItem> {
+  const res = await fetch('/api/auctions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(userId) },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<CatalogAuctionItem>(res);
+}
+
+export async function fetchWatchlist(userId: string): Promise<string[]> {
+  const res = await fetch(`/api/watchlist?userId=${encodeURIComponent(userId)}`);
+  const data = await parseJsonOrThrow<{ auctionIds: string[] }>(res);
+  return data.auctionIds;
+}
+
+export async function addToWatchlist(auctionId: string, userId: string): Promise<void> {
+  const res = await fetch(
+    `/api/watchlist/${encodeURIComponent(auctionId)}?userId=${encodeURIComponent(userId)}`,
+    { method: 'POST', headers: authHeaders(userId) },
+  );
+  if (!res.ok) await parseJsonOrThrow(res);
+}
+
+export async function removeFromWatchlist(auctionId: string, userId: string): Promise<void> {
+  const res = await fetch(
+    `/api/watchlist/${encodeURIComponent(auctionId)}?userId=${encodeURIComponent(userId)}`,
+    { method: 'DELETE', headers: authHeaders(userId) },
+  );
+  if (!res.ok) await parseJsonOrThrow(res);
 }

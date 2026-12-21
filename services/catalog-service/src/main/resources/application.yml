@@ -1,6 +1,10 @@
 spring:
   application:
     name: catalog-service
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
   # --- Owned data store: this service may ONLY connect to its own database with its own role.
   datasource:
     url: ${DB_URL:jdbc:postgresql://postgres:5432/catalog_db}
@@ -23,6 +27,37 @@ spring:
     username: ${RABBITMQ_USER:catalog}
     password: ${RABBITMQ_PASSWORD:catalog_pw}
     virtual-host: ${RABBITMQ_VHOST:auction}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+  # --- Read cache layer for < 500ms catalog browsing & search (invalidated on bid/close/create).
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+
+catalog:
+  storage:
+    endpoint: ${MINIO_ENDPOINT:http://minio:9000}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    bucket: ${MINIO_BUCKET:artworks}
+  events:
+    exchange: auction.events
+    dlx: auction.events.dlx
+    queue: catalog.auction.events
+  outbox:
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:250}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    confirm-timeout-ms: ${OUTBOX_CONFIRM_TIMEOUT_MS:5000}
+  cache:
+    ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:30}
+  seed:
+    enabled: ${CATALOG_SEED_ENABLED:true}
 
 server:
   port: 8080
@@ -41,4 +76,4 @@ management:
         enabled: true             # /actuator/health/liveness and /readiness (Docker + K8s probes)
       group:
         readiness:
-          include: readinessState,db,rabbit
+          include: readinessState,db,rabbit,redis

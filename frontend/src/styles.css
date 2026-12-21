@@ -1684,3 +1684,34 @@ select {
   flex: 0 0 auto;
   margin-top: 6px;
 }
+
+
+/* Milestone 8: Sell Art MinIO custom file upload pill */
+.artwork-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-mint);
+  color: var(--forest);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-pill:hover {
+  background: #d3eddc;
+}
