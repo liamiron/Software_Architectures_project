@@ -40,6 +40,7 @@ function syncUrl(auctionId: string) {
 
 export function App() {
   const [collectorName, setCollectorName] = useState<string>('Maya Rivera');
+  const [debouncedCollectorName, setDebouncedCollectorName] = useState<string>('Maya Rivera');
   const [activeAuctionId, setActiveAuctionId] = useState<string>(getAuctionIdFromUrl);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [customLots, setCustomLots] = useState<CuratedLotMeta[]>(loadCustomLots);
@@ -112,9 +113,17 @@ export function App() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Debounce collector name changes so typing does not open/close a WebSocket on every keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedCollectorName(collectorName.trim());
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [collectorName]);
+
   // Load notification history and subscribe to stateless < 1s WebSocket alerts.
   useEffect(() => {
-    const userId = collectorName.trim();
+    const userId = debouncedCollectorName;
     if (!userId) return;
 
     let cancelled = false;
@@ -138,14 +147,24 @@ export function App() {
         try {
           const incoming = JSON.parse(event.data) as NotificationItem & { eventType?: string };
           if (!incoming.id) return;
+          const seenOnScreen = document.visibilityState === 'visible';
+          const itemToStore: NotificationItem =
+            seenOnScreen && !incoming.broadcast
+              ? { ...incoming, read: true, readAtUtc: new Date().toISOString() }
+              : incoming;
+
           setNotifications((prev) => {
             if (prev.some((n) => n.id === incoming.id)) return prev;
-            return [incoming, ...prev].slice(0, 40);
+            return [itemToStore, ...prev].slice(0, 40);
           });
           if (!incoming.broadcast && !incoming.read) {
-            setUnreadCount((c) => c + 1);
+            if (seenOnScreen) {
+              markNotificationRead(incoming.id, userId).catch(() => {});
+            } else {
+              setUnreadCount((c) => c + 1);
+            }
           }
-          setActiveToast(incoming);
+          setActiveToast(itemToStore);
           if (toastTimerRef.current) {
             window.clearTimeout(toastTimerRef.current);
           }
@@ -167,7 +186,7 @@ export function App() {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [collectorName]);
+  }, [debouncedCollectorName]);
 
   const liveLots: LiveLot[] = useMemo(
     () =>
