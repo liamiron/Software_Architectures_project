@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, AuctionState, fetchAuction, seedTestAuction } from './api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ApiError,
+  AuctionState,
+  NotificationItem,
+  buildNotificationWebSocketUrl,
+  fetchAuction,
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  seedTestAuction,
+} from './api';
 import {
   CURATED_LOTS,
   CuratedLotMeta,
@@ -10,6 +20,7 @@ import {
 } from './catalogData';
 import { AuctionRoomView } from './components/AuctionRoomView';
 import { CatalogView, LiveLot } from './components/CatalogView';
+import { NotificationsOverlay } from './components/NotificationsOverlay';
 import { PaymentCheckoutView } from './components/PaymentCheckoutView';
 import { computeServerOffsetMs } from './time';
 
@@ -36,6 +47,11 @@ export function App() {
   const [statesById, setStatesById] = useState<Record<string, AuctionState>>({});
   const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
+  const [activeToast, setActiveToast] = useState<NotificationItem | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const allMeta = useMemo(() => [...customLots, ...CURATED_LOTS], [customLots]);
 
@@ -95,6 +111,63 @@ export function App() {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Load notification history and subscribe to stateless < 1s WebSocket alerts.
+  useEffect(() => {
+    const userId = collectorName.trim();
+    if (!userId) return;
+
+    let cancelled = false;
+    let reconnectTimer: number | null = null;
+    let ws: WebSocket | null = null;
+
+    fetchNotifications(userId)
+      .then((feed) => {
+        if (cancelled) return;
+        setNotifications(feed.notifications);
+        setUnreadCount(feed.unreadCount);
+      })
+      .catch(() => {
+        // Silent fallback if notification-service is temporarily restarting.
+      });
+
+    function connect() {
+      if (cancelled) return;
+      ws = new WebSocket(buildNotificationWebSocketUrl(userId));
+      ws.onmessage = (event) => {
+        try {
+          const incoming = JSON.parse(event.data) as NotificationItem & { eventType?: string };
+          if (!incoming.id) return;
+          setNotifications((prev) => {
+            if (prev.some((n) => n.id === incoming.id)) return prev;
+            return [incoming, ...prev].slice(0, 40);
+          });
+          if (!incoming.broadcast && !incoming.read) {
+            setUnreadCount((c) => c + 1);
+          }
+          setActiveToast(incoming);
+          if (toastTimerRef.current) {
+            window.clearTimeout(toastTimerRef.current);
+          }
+          toastTimerRef.current = window.setTimeout(() => setActiveToast(null), 6000);
+        } catch {
+          // Ignore malformed frames
+        }
+      };
+      ws.onclose = () => {
+        if (!cancelled) {
+          reconnectTimer = window.setTimeout(connect, 2500);
+        }
+      };
+    }
+
+    connect();
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [collectorName]);
 
   const liveLots: LiveLot[] = useMemo(
     () =>
@@ -171,6 +244,48 @@ export function App() {
     [allMeta.length, handleEnterStudio],
   );
 
+  const handleSelectNotification = useCallback(
+    (item: NotificationItem) => {
+      setNotificationsOpen(false);
+      if (!item.broadcast && !item.read) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, read: true, readAtUtc: new Date().toISOString() } : n)),
+        );
+        setUnreadCount((c) => Math.max(0, c - 1));
+        markNotificationRead(item.id, collectorName.trim()).catch(() => {});
+      }
+      syncUrl(item.auctionId);
+      setActiveAuctionId(item.auctionId);
+      const isWinnerAlert =
+        item.type === 'AUCTION_CLOSED' && item.title.toLowerCase().includes('won');
+      setCheckoutOpen(isWinnerAlert);
+    },
+    [collectorName],
+  );
+
+  const handleMarkAllRead = useCallback(() => {
+    const userId = collectorName.trim();
+    if (!userId) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.broadcast ? n : { ...n, read: true, readAtUtc: new Date().toISOString() })),
+    );
+    setUnreadCount(0);
+    markAllNotificationsRead(userId).catch(() => {});
+  }, [collectorName]);
+
+  const overlay = (
+    <NotificationsOverlay
+      open={notificationsOpen}
+      notifications={notifications}
+      unreadCount={unreadCount}
+      toast={activeToast}
+      onCloseDrawer={() => setNotificationsOpen(false)}
+      onDismissToast={() => setActiveToast(null)}
+      onSelectNotification={handleSelectNotification}
+      onMarkAllRead={handleMarkAllRead}
+    />
+  );
+
   if (activeAuctionId) {
     const activeLot: CuratedLotMeta =
       allMeta.find((m) => m.auctionId === activeAuctionId) ?? {
@@ -190,40 +305,53 @@ export function App() {
 
     if (checkoutOpen) {
       return (
-        <PaymentCheckoutView
-          lot={activeLot}
-          collectorName={collectorName}
-          onBackToStudio={() => setCheckoutOpen(false)}
-          onBackToCatalog={handleBackToCatalog}
-        />
+        <>
+          <PaymentCheckoutView
+            lot={activeLot}
+            collectorName={collectorName}
+            onBackToStudio={() => setCheckoutOpen(false)}
+            onBackToCatalog={handleBackToCatalog}
+          />
+          {overlay}
+        </>
       );
     }
 
     return (
-      <AuctionRoomView
-        lot={activeLot}
-        collectorName={collectorName}
-        onChangeCollectorName={setCollectorName}
-        saved={watchlist.includes(activeAuctionId)}
-        onToggleSaved={() => handleToggleWatchlist(activeAuctionId)}
-        onBackToCatalog={handleBackToCatalog}
-        onOpenCheckout={() => setCheckoutOpen(true)}
-        onStateUpdated={handleStateUpdated}
-      />
+      <>
+        <AuctionRoomView
+          lot={activeLot}
+          collectorName={collectorName}
+          onChangeCollectorName={setCollectorName}
+          saved={watchlist.includes(activeAuctionId)}
+          onToggleSaved={() => handleToggleWatchlist(activeAuctionId)}
+          onBackToCatalog={handleBackToCatalog}
+          onOpenCheckout={() => setCheckoutOpen(true)}
+          onStateUpdated={handleStateUpdated}
+          unreadCount={unreadCount}
+          onOpenNotifications={() => setNotificationsOpen(true)}
+        />
+        {overlay}
+      </>
     );
   }
 
   return (
-    <CatalogView
-      lots={liveLots}
-      watchlist={watchlist}
-      collectorName={collectorName}
-      onChangeCollectorName={setCollectorName}
-      serverOffsetMs={serverOffsetMs}
-      nowMs={nowMs}
-      onToggleWatchlist={handleToggleWatchlist}
-      onEnterStudio={handleEnterStudio}
-      onCreateLot={handleCreateLot}
-    />
+    <>
+      <CatalogView
+        lots={liveLots}
+        watchlist={watchlist}
+        collectorName={collectorName}
+        onChangeCollectorName={setCollectorName}
+        serverOffsetMs={serverOffsetMs}
+        nowMs={nowMs}
+        onToggleWatchlist={handleToggleWatchlist}
+        onEnterStudio={handleEnterStudio}
+        unreadCount={unreadCount}
+        onOpenNotifications={() => setNotificationsOpen(true)}
+        onCreateLot={handleCreateLot}
+      />
+      {overlay}
+    </>
   );
 }

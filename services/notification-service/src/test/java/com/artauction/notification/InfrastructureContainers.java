@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -12,10 +13,8 @@ import org.testcontainers.utility.MountableFile;
 /**
  * Real, containerized infrastructure for integration tests (AGENTS.md guardrail 7).
  *
- * <p>The containers are provisioned with the SAME init script and broker definitions
- * that {@code docker-compose.yml} uses, so tests exercise the real per-service roles,
- * databases, vhost and users instead of permissive defaults.
- * Containers are started once per test JVM and reaped by Testcontainers afterwards.
+ * <p>Provisioned with the SAME init script, RabbitMQ definitions, and Redis image used by
+ * {@code docker-compose.yml}.
  */
 final class InfrastructureContainers {
 
@@ -35,9 +34,14 @@ final class InfrastructureContainers {
                     MountableFile.forHostPath(REPO_ROOT.resolve("infra/rabbitmq/definitions.json")),
                     "/etc/rabbitmq/definitions.json");
 
+    @SuppressWarnings("resource")
+    static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.2-alpine"))
+            .withExposedPorts(6379);
+
     static {
         POSTGRES.start();
         RABBITMQ.start();
+        REDIS.start();
     }
 
     private InfrastructureContainers() {
@@ -53,6 +57,8 @@ final class InfrastructureContainers {
         registry.add("spring.rabbitmq.username", () -> SERVICE_KEY);
         registry.add("spring.rabbitmq.password", () -> SERVICE_KEY + "_pw");
         registry.add("spring.rabbitmq.virtual-host", () -> "auction");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     }
 
     static String jdbcUrl(String serviceKey) {

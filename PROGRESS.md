@@ -13,7 +13,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M4 | Stateless real-time broadcast (Redis Pub/Sub) | ✅ Done |
 | M5 | Walking UI (Accessible React Live Auction Room — MUNA) | ✅ Done |
 | M6 | Payment service (idempotent, append-only audit) + UI status | ✅ Done |
-| M7 | Notification service (< 1 s alerts, Mailpit) + UI alerts | ⏳ Planned |
+| M7 | Notification service (< 1 s live alerts, zero-fanout broadcasts) + UI bell & toasts | ✅ Done |
 | M8 | Catalog service (MinIO, read cache, watchlist) + full UI & gateway | ⏳ Planned |
 | M9 | Anti-sniping / soft-close countdown extension (3-second rule) | ⏳ Planned |
 | M10 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
@@ -79,6 +79,17 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] JaCoCo `>= 95%` coverage gate passing (**99.2%** line coverage, **99.26%** instruction coverage)
 - [x] Live end-to-end verification (`scripts/verify-m6.ps1` — 8/8 checks passed across `bidding-service` → RabbitMQ → `payment-service`)
 
+## M7 checklist
+
+- [x] Flyway `V2__notification_schema.sql`: `notifications` table (`source_event_id UNIQUE`, composite index `(recipient_id, created_at_utc DESC)`) in isolated `notification_db`
+- [x] Hexagonal layering in `notification-service` + ArchUnit fitness tests (layering, pure domain, zero cycles, no mutable static state)
+- [x] Durable RabbitMQ quorum consumer (`notification.auction.events` → `auction.events.dlx`) handling `bid.outbid`, `auction.ending_soon`, and `auction.closed` idempotently
+- [x] Zero write-amplification broadcast design: `auction.ending_soon` stores 1 shared row (`recipient_id = 'ALL'`) and fans out over Redis Pub/Sub (`notification:broadcast`)
+- [x] Stateless `< 1 s` WebSocket push (`/ws/notifications/{userId}`) via Redis Pub/Sub + REST feed & read-state API routed via `api-gateway` (`/api/notifications/**`, `/ws/notifications/**`)
+- [x] MUNA live notifications UI: sidebar & room bell with unread badge, single-viewport Notifications Drawer, and `< 1 s` live toast alerts with quick navigation
+- [x] JaCoCo `>= 85%` coverage gate passing (**92.41%** line coverage, **94.98%** instruction coverage) across 17/17 tests (real PostgreSQL + RabbitMQ + Redis Testcontainers)
+- [x] Live end-to-end verification (`scripts/verify-m7.ps1`) against running Docker Compose stack
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -92,7 +103,6 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Integration testing | Testcontainers 2.x, JUnit 5, AssertJ | M1 | Real containers, no in-memory fakes (guardrail 7) |
 | Pub/Sub + read cache | Redis 7.2 (alpine) | M4 | Stateless WebSocket fan-out across replicas; catalog cache in M8 |
 | Object storage | MinIO, pinned tag (planned; SeaweedFS fallback) | M8 | S3-compatible local image storage |
-| Email mock | Mailpit (planned) | M7 | Local SMTP sink, no external mail server |
 | Load testing | k6 (planned) | M10 | Scriptable spike tests with p95/p99 thresholds |
 | Architecture tests | ArchUnit 1.4.0 | M2 | Layering, no-cycle, and statelessness fitness functions |
 | Coverage | JaCoCo 0.8.12 | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |

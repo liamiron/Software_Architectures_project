@@ -152,3 +152,53 @@ export async function fetchPaymentAudit(auctionId: string): Promise<PaymentAudit
   const res = await fetch(`/api/payments/auction/${encodeURIComponent(auctionId)}/audit`);
   return parseJsonOrThrow<PaymentAuditRecord[]>(res);
 }
+
+export interface NotificationItem {
+  id: string;
+  recipientId: string;
+  broadcast: boolean;
+  type: 'USER_OUTBID' | 'AUCTION_ENDING_SOON' | 'AUCTION_CLOSED';
+  auctionId: string;
+  title: string;
+  message: string;
+  amount: number | null;
+  createdAtUtc: string;
+  readAtUtc: string | null;
+  read: boolean;
+}
+
+export interface NotificationFeedResponse {
+  notifications: NotificationItem[];
+  unreadCount: number;
+}
+
+export async function fetchNotifications(userId: string, limit = 30): Promise<NotificationFeedResponse> {
+  const res = await fetch(
+    `/api/notifications?userId=${encodeURIComponent(userId)}&limit=${limit}`,
+  );
+  return parseJsonOrThrow<NotificationFeedResponse>(res);
+}
+
+export async function markNotificationRead(
+  notificationId: string,
+  userId: string,
+): Promise<NotificationItem> {
+  const res = await fetch(
+    `/api/notifications/${encodeURIComponent(notificationId)}/read?userId=${encodeURIComponent(userId)}`,
+    { method: 'POST' },
+  );
+  return parseJsonOrThrow<NotificationItem>(res);
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<{ updatedCount: number }> {
+  const res = await fetch(
+    `/api/notifications/read-all?userId=${encodeURIComponent(userId)}`,
+    { method: 'POST' },
+  );
+  return parseJsonOrThrow<{ updatedCount: number }>(res);
+}
+
+export function buildNotificationWebSocketUrl(userId: string): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws/notifications/${encodeURIComponent(userId)}`;
+}

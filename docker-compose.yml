@@ -100,6 +100,13 @@ services:
   notification-service:
     <<: *spring-service
     build: { context: ., args: { SERVICE: notification-service } }
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification_pw}
 

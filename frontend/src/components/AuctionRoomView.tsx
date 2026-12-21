@@ -27,6 +27,8 @@ interface AuctionRoomViewProps {
   onBackToCatalog: () => void;
   onOpenCheckout: () => void;
   onStateUpdated: (state: AuctionState) => void;
+  unreadCount: number;
+  onOpenNotifications: () => void;
 }
 
 export function AuctionRoomView({
@@ -38,6 +40,8 @@ export function AuctionRoomView({
   onBackToCatalog,
   onOpenCheckout,
   onStateUpdated,
+  unreadCount,
+  onOpenNotifications,
 }: AuctionRoomViewProps) {
   const [auction, setAuction] = useState<AuctionState | null>(null);
   const [history, setHistory] = useState<BidRecord[]>([]);
@@ -213,6 +217,21 @@ export function AuctionRoomView({
             onClick={onToggleSaved}
           >
             {saved ? '🔖 Saved' : '🔖 Save'}
+          </button>
+
+          <button
+            type="button"
+            className={`bell-btn ${unreadCount > 0 ? 'bell-btn--unread' : ''}`}
+            onClick={onOpenNotifications}
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+            title="Live notifications"
+          >
+            🔔
+            {unreadCount > 0 && (
+              <span className="bell-badge" aria-hidden="true">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
         </div>
       </header>

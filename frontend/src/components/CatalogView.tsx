@@ -16,6 +16,8 @@ interface CatalogViewProps {
   nowMs: number;
   onToggleWatchlist: (auctionId: string) => void;
   onEnterStudio: (auctionId: string) => void;
+  unreadCount: number;
+  onOpenNotifications: () => void;
   onCreateLot: (input: {
     title: string;
     artistName: string;
@@ -46,6 +48,8 @@ export function CatalogView({
   nowMs,
   onToggleWatchlist,
   onEnterStudio,
+  unreadCount,
+  onOpenNotifications,
   onCreateLot,
 }: CatalogViewProps) {
   const [navTab, setNavTab] = useState<NavTab>('live');
@@ -186,11 +190,17 @@ export function CatalogView({
           </div>
           <button
             type="button"
-            className="bell-btn"
-            aria-label="Notifications (arriving in Milestone 7)"
-            title="Instant alerts arrive in Milestone 7"
+            className={`bell-btn ${unreadCount > 0 ? 'bell-btn--unread' : ''}`}
+            onClick={onOpenNotifications}
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+            title="Live notifications"
           >
             🔔
+            {unreadCount > 0 && (
+              <span className="bell-badge" aria-hidden="true">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
         </div>
       </aside>

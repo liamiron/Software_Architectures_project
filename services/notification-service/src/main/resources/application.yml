@@ -23,6 +23,20 @@ spring:
     username: ${RABBITMQ_USER:notification}
     password: ${RABBITMQ_PASSWORD:notification_pw}
     virtual-host: ${RABBITMQ_VHOST:auction}
+    listener:
+      simple:
+        default-requeue-rejected: false
+  # --- Stateless real-time pub/sub fan-out across replicas (< 1s push alerts).
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+
+notification:
+  events:
+    exchange: auction.events
+    dlx: auction.events.dlx
+    queue: notification.auction.events
 
 server:
   port: 8080
@@ -41,4 +55,4 @@ management:
         enabled: true             # /actuator/health/liveness and /readiness (Docker + K8s probes)
       group:
         readiness:
-          include: readinessState,db,rabbit
+          include: readinessState,db,rabbit,redis

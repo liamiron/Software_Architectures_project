@@ -8,7 +8,7 @@
 ## Guiding principles for the ordering
 
 1. **Walking skeleton first, then deepen.** Milestone 1 only proves that every deployable unit builds, starts, and can reach its own data store and the broker. No business logic.
-2. **Just-in-time infrastructure.** An infrastructure container is introduced in the milestone that first *needs* it (Redis in M4, Mailpit in M7, MinIO in M8). This keeps every milestone lean and every component justified by a working feature.
+2. **Just-in-time infrastructure.** An infrastructure container is introduced in the milestone that first *needs* it (Redis in M4, MinIO in M8). This keeps every milestone lean and every component justified by a working feature.
 3. **Riskiest architecture characteristic first.** The bidding engine (concurrency, 0 % data loss, elasticity) is the core quantum, so it comes right after the skeleton.
 4. **Early hands-on feedback (Swagger now, Walking UI right after M4).** Swagger UI provides immediate browser-based manual testing for backend APIs starting in M2; a thin, accessible React frontend is introduced in **M5** (right after real-time WebSockets in M4) and grown incrementally in M6–M8 instead of a big-bang UI at the end.
 5. **Each service is built "inside-out":** domain → persistence → API → events → tests → fitness functions. Every milestone ends with green tests and a clean `docker compose up --build`.
@@ -38,7 +38,7 @@ flowchart LR
 | M4 | Stateless real-time broadcast | Redis (Pub/Sub) | Responsiveness, elasticity (multi-replica) |
 | M5 | Walking UI (React Live Auction Room) | – | Simplicity & accessibility early; live two-tab manual testing |
 | M6 | Payment service + UI status | Mock payment provider | Idempotency, auditability (≥ 95 %) |
-| M7 | Notification service + UI alerts | Local mail mock (Mailpit) | Async alerts < 1 s |
+| M7 | Notification service + UI alerts | – (reuses Redis Pub/Sub) | Async alerts < 1 s, zero broadcast write amplification |
 | M8 | Catalog service + full UI & gateway | Object storage (MinIO), Redis cache | Scalability, browsing < 500 ms, auth & rate limiting |
 | M9 | Anti-sniping / Soft-close (3s rule) | – | Fair last-second bidding, UTC atomicity, live countdown sync |
 | M10 | Kubernetes, load testing, final report | k6, local K8s | Elasticity (HPA), failover < 10 s, coverage gates |
@@ -111,10 +111,10 @@ flowchart LR
 
 | Stage | Work |
 |---|---|
-| 7.1 | Consumers for `bid.outbid`, `auction.ending_soon`, `auction.closed`; notification history table |
+| 7.1 | Consumers for `bid.outbid`, `auction.ending_soon`, `auction.closed`; `notification_db` history table (targeted 1-to-1 rows + single-row `ALL` broadcast for `ending_soon` to avoid N-user write amplification) |
 | 7.2 | Real-time user push (WebSocket via Redis fan-out, same pattern as M4) — target `< 1 s` |
-| 7.3 | Email alerts to a local Mailpit container (no external SMTP) |
-| 7.4 | End-to-end latency test + live notifications panel in React UI |
+| 7.3 | End-to-end `< 1 s` latency test, idempotency, DLQ routing, ArchUnit & coverage (`>= 85 %`) |
+| 7.4 | Live notifications bell, unread badge, history drawer, and `< 1 s` toast alerts in MUNA React UI |
 
 ## M8 — Catalog Service + Full UI & Gateway
 

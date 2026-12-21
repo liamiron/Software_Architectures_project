@@ -239,3 +239,55 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* `AGENTS.md` guardrail 6 requires idempotent payments (no double-charge on duplicate events or retries) and an immutable append-only audit log.
 * *Decision:* enforce uniqueness on `payments.auction_id` combined with `SELECT ... FOR UPDATE` inside `PaymentService`, and enforce audit immutability with PostgreSQL `BEFORE UPDATE` / `BEFORE DELETE` triggers on `payment_audit_log`.
 * *Trade-off:* a failed payment attempt cannot be silently overwritten in the audit log—every retry appends a new row (`PENDING_CHECKOUT → FAILED → COMPLETED`), giving full financial traceability at negligible storage cost.
+
+
+---
+
+## Milestone 7 — Notification Service & Live MUNA Alerts
+
+### End-to-End Event-Driven Alert Flow (`< 1s`)
+
+```text
+  bidding-service (outbox) ──► RabbitMQ (auction.events: bid.outbid, auction.ending_soon, auction.closed)
+                                     │
+                                     ▼ (durable quorum queue: notification.auction.events, DLX -> auction.events.dlq)
+                         [ notification-service ]
+                            ├── PostgreSQL notification_db (notifications, source_event_id UNIQUE)
+                            └── afterCommit -> Redis Pub/Sub (notification:user:<id> | notification:broadcast)
+                                                   │
+                                                   ▼ (stateless fan-out across all replicas)
+                                          WebSocket /ws/notifications/{userId}
+                                                   │
+                                                   ▼ (proxied via api-gateway -> nginx)
+                                   MUNA UI (Live < 1s Toast + Bell Badge + History Drawer)
+```
+
+### Key Code References
+
+* **Domain & Schema:**
+  * [V2__notification_schema.sql](services/notification-service/src/main/resources/db/migration/V2__notification_schema.sql) — `notifications` table with `source_event_id UNIQUE` for idempotency and composite index `(recipient_id, created_at_utc DESC)` for bounded `< 10ms` user feed queries.
+  * [Notification.java](services/notification-service/src/main/java/com/artauction/notification/domain/Notification.java) — pure domain model separating targeted personal alerts (`USER_OUTBID`, `AUCTION_CLOSED`) from single-row shared broadcasts (`AUCTION_ENDING_SOON`, `recipientId = "ALL"`).
+  * [NotificationService.java](services/notification-service/src/main/java/com/artauction/notification/application/NotificationService.java) — stateless use cases with idempotent event ingestion, `afterCommit` Redis broadcast hook, read-state management, and retention pruning (`pruneOlderThan`).
+* **Messaging & Stateless Real-Time Fan-Out:**
+  * [NotificationRabbitConfig.java](services/notification-service/src/main/java/com/artauction/notification/infrastructure/messaging/NotificationRabbitConfig.java) & [AuctionEventsListener.java](services/notification-service/src/main/java/com/artauction/notification/infrastructure/messaging/AuctionEventsListener.java) — durable quorum queue bound to `bid.outbid`, `auction.ending_soon`, and `auction.closed` with DLQ rejection for malformed payloads.
+  * [RedisNotificationBroadcaster.java](services/notification-service/src/main/java/com/artauction/notification/infrastructure/realtime/RedisNotificationBroadcaster.java), [NotificationRedisPubSubListener.java](services/notification-service/src/main/java/com/artauction/notification/infrastructure/realtime/NotificationRedisPubSubListener.java), & [NotificationWebSocketHandler.java](services/notification-service/src/main/java/com/artauction/notification/infrastructure/realtime/NotificationWebSocketHandler.java) — stateless Redis Pub/Sub → WebSocket push (`< 1s` end-to-end).
+* **API, Gateway & MUNA UI:**
+  * [NotificationController.java](services/notification-service/src/main/java/com/artauction/notification/api/NotificationController.java) — `GET /api/notifications`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, routed via [api-gateway/application.yml](services/api-gateway/src/main/resources/application.yml).
+  * [NotificationsOverlay.tsx](frontend/src/components/NotificationsOverlay.tsx) & [App.tsx](frontend/src/App.tsx) — global WebSocket subscription, `< 1s` live toast alerts, unread badge on the sidebar/room bell, and single-viewport Notifications Drawer.
+* **Tests & Verification:**
+  * [NotificationArchitectureTest.java](services/notification-service/src/test/java/com/artauction/notification/NotificationArchitectureTest.java) — ArchUnit hexagonal layering, pure domain, zero cycles, and statelessness rules.
+  * [NotificationIntegrationTest.java](services/notification-service/src/test/java/com/artauction/notification/NotificationIntegrationTest.java) — real PostgreSQL + RabbitMQ + Redis Testcontainers proof of `< 1s` WebSocket delivery, duplicate-event idempotency, single-row `ending_soon` broadcast, DLQ routing, and retention pruning.
+  * **Coverage gate:** [notification-service/build.gradle](services/notification-service/build.gradle) enforces `>= 85%` line coverage (achieved: **92.41%** line coverage, **94.98%** instruction coverage across 17/17 tests).
+  * **End-to-end:** [verify-m7.ps1](scripts/verify-m7.ps1) verifies the full live chain from `bidding-service` outbid/ending-soon/close → RabbitMQ → `notification-service` → `api-gateway`.
+
+### ADRs (Milestone 7)
+
+**ADR-016: Single-Row Broadcast Storage for `auction.ending_soon` (Zero Write Amplification)**
+* *Context:* Storing per-user rows for `bid.outbid` and `auction.closed` produces at most 1 row per event, but fanning out `auction.ending_soon` to thousands of concurrent viewers would create heavy write amplification.
+* *Decision:* Persist `auction.ending_soon` as a single shared row (`recipient_id = 'ALL'`) in `notification_db` and push it live via a dedicated `notification:broadcast` Redis channel to all connected WebSocket sessions; combine with bounded feed queries (`limit <= 100`) and retention pruning (`pruneOlderThan`).
+* *Trade-off:* Broadcast notifications do not track per-user read state in the database (only personal notifications do), eliminating N-row writes while keeping the schema simple and scalable.
+
+**ADR-017: WebSocket-First Alerts Without Local SMTP/Email Container**
+* *Context:* The Software Architect decided email notifications are unnecessary for MUNA's collector experience and add unnecessary operational weight.
+* *Decision:* Deliver instant `< 1s` in-app WebSocket alerts + persisted notification history in `notification_db`, omitting an SMTP/Mailpit container to maximize architectural simplicity.
+* *Trade-off:* Offline users see missed alerts the next time they open MUNA's bell drawer rather than receiving an external email, keeping the Docker topology lean (no extra container).

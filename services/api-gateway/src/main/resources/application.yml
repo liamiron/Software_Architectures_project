@@ -58,6 +58,15 @@ spring:
               uri: ${PAYMENT_SERVICE_URL:http://payment-service:8080}
               predicates:
                 - Path=/api/payments/**
+            # Milestone 7: notification history REST API & real-time WebSocket alerts.
+            - id: notification-api
+              uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8080}
+              predicates:
+                - Path=/api/notifications,/api/notifications/**
+            - id: notification-ws
+              uri: ${NOTIFICATION_WS_URL:ws://notification-service:8080}
+              predicates:
+                - Path=/ws/notifications/**
 
 server:
   port: 8080

@@ -11,30 +11,21 @@ import java.util.Map;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Boots the full notification-service against real PostgreSQL + RabbitMQ containers and
- * checks the health endpoints used by Docker Compose and (later) Kubernetes probes.
+ * Boots the full notification-service against real PostgreSQL + RabbitMQ + Redis containers
+ * and checks the health endpoints used by Docker Compose and Kubernetes probes.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class HealthIntegrationTest {
+class HealthIntegrationTest extends AbstractNotificationIntegrationTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
-
-    @DynamicPropertySource
-    static void infrastructure(DynamicPropertyRegistry registry) {
-        InfrastructureContainers.register(registry);
-    }
 
     @Autowired
     private Environment environment;
 
     @Test
-    void healthReportsOwnDatabaseAndBrokerUp() throws Exception {
+    void healthReportsOwnDatabaseBrokerAndRedisUp() throws Exception {
         HttpResponse<String> response = get("/actuator/health");
 
         assertThat(response.statusCode()).isEqualTo(200);
@@ -43,15 +34,16 @@ class HealthIntegrationTest {
         assertThat((String) JsonPath.read(body, "$.components.db.status")).isEqualTo("UP");
         assertThat((String) JsonPath.read(body, "$.components.db.details.database")).isEqualTo("PostgreSQL");
         assertThat((String) JsonPath.read(body, "$.components.rabbit.status")).isEqualTo("UP");
+        assertThat((String) JsonPath.read(body, "$.components.redis.status")).isEqualTo("UP");
     }
 
     @Test
-    void readinessProbeDependsOnDatabaseAndBroker() throws Exception {
+    void readinessProbeDependsOnDatabaseBrokerAndRedis() throws Exception {
         HttpResponse<String> response = get("/actuator/health/readiness");
 
         assertThat(response.statusCode()).isEqualTo(200);
         Map<String, Object> components = JsonPath.read(response.body(), "$.components");
-        assertThat(components).containsKeys("db", "rabbit", "readinessState");
+        assertThat(components).containsKeys("db", "rabbit", "redis", "readinessState");
     }
 
     @Test
