@@ -1,471 +1,145 @@
-<<<<<<< HEAD
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 860" width="1440" height="860" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 660" width="1240" height="660" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, sans-serif">
   <defs>
-    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0C3B2E" flood-opacity="0.09"/>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#0C3B2E" flood-opacity="0.08"/>
     </filter>
-    <marker id="arr-sync" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arr-sync" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0C3B2E"/>
     </marker>
-    <marker id="arr-async" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arr-async" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B46617"/>
     </marker>
-    <marker id="arr-ws" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-=======
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1060" width="1600" height="1060" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, sans-serif">
-  <defs>
-    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0C3B2E" flood-opacity="0.10"/>
-    </filter>
-    <marker id="arrow-forest" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0C3B2E"/>
-    </marker>
-    <marker id="arrow-ochre" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B46617"/>
-    </marker>
-    <marker id="arrow-sage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4E7A58"/>
-    </marker>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
->>>>>>> dc43255d9afeb1380ae34bed31865bec5f8f9944
+    <marker id="arr-ws" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2B6CB0"/>
     </marker>
   </defs>
 
-<<<<<<< HEAD
-  <!-- Canvas -->
-  <rect width="1440" height="860" fill="#F4FBF6"/>
+  <rect width="1240" height="660" fill="#F4FBF6"/>
 
   <!-- Title -->
-  <text x="48" y="50" fill="#0C3B2E" font-size="26" font-weight="800">MUNA — Domain-Partitioned Event-Driven Architecture</text>
-  <text x="48" y="74" fill="#4A6459" font-size="14" font-weight="500">4 Isolated Domain Services · Synchronous Edge APIs · Asynchronous RabbitMQ Event Bus · Real-Time WebSocket Push</text>
+  <text x="620" y="42" text-anchor="middle" fill="#0C3B2E" font-size="23" font-weight="800">MUNA — Event-Driven Microservices Architecture</text>
 
-  <!-- TOP LAYER: Client & API Gateway -->
-  <g filter="url(#cardShadow)">
-    <rect x="270" y="102" width="320" height="82" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <text x="430" y="136" text-anchor="middle" fill="#0C3B2E" font-size="16" font-weight="800">MUNA Web App (React)</text>
-    <text x="430" y="160" text-anchor="middle" fill="#4A6459" font-size="12.5">Collectors &amp; Artists</text>
-  </g>
-
-  <g filter="url(#cardShadow)">
-    <rect x="740" y="102" width="430" height="82" rx="16" fill="#0C3B2E"/>
-    <text x="955" y="136" text-anchor="middle" fill="#FFBA00" font-size="17" font-weight="800">API Gateway</text>
-    <text x="955" y="160" text-anchor="middle" fill="#DCEFE3" font-size="12.5">Single Entry Point · Routing · Auth · Rate Limiting</text>
-  </g>
-
-  <!-- Client <-> Gateway (Sync + WS) -->
-  <line x1="590" y1="132" x2="732" y2="132" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <text x="661" y="122" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Sync HTTP / REST</text>
-
-  <line x1="736" y1="158" x2="596" y2="158" stroke="#2B6CB0" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arr-ws)"/>
-  <text x="666" y="176" text-anchor="middle" fill="#2B6CB0" font-size="11.5" font-weight="700">Real-Time Push (WS)</text>
-
-  <!-- SYNC BUS: Gateway -> 4 Domain Services -->
-  <line x1="955" y1="184" x2="955" y2="232" stroke="#0C3B2E" stroke-width="2.6"/>
-  <line x1="205" y1="232" x2="1235" y2="232" stroke="#0C3B2E" stroke-width="2.6"/>
-
-  <!-- Arrow to Catalog -->
-  <line x1="205" y1="232" x2="205" y2="302" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <rect x="92" y="246" width="226" height="36" rx="10" fill="#FFFFFF" stroke="#DCECE0"/>
-  <text x="205" y="262" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">Sync HTTP</text>
-  <text x="205" y="276" text-anchor="middle" fill="#4A6459" font-size="10.5">Search · Upload Art · Create Lot</text>
-
-  <!-- Arrow to Bidding (Sync + WS) -->
-  <line x1="530" y1="232" x2="530" y2="302" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <line x1="572" y1="306" x2="572" y2="238" stroke="#2B6CB0" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-ws)"/>
-  <rect x="434" y="246" width="212" height="36" rx="10" fill="#FFFFFF" stroke="#DCECE0"/>
-  <text x="540" y="262" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">Sync Bid + Live WS Prices</text>
-  <text x="540" y="276" text-anchor="middle" fill="#4A6459" font-size="10.5">Place Bid · Live Countdown</text>
-
-  <!-- Arrow to Notification (Sync + WS) -->
-  <line x1="870" y1="232" x2="870" y2="302" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <line x1="912" y1="306" x2="912" y2="238" stroke="#2B6CB0" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-ws)"/>
-  <rect x="782" y="246" width="210" height="36" rx="10" fill="#FFFFFF" stroke="#DCECE0"/>
-  <text x="887" y="262" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">Sync History + WS Alerts</text>
-  <text x="887" y="276" text-anchor="middle" fill="#4A6459" font-size="10.5">Read Feed · Instant Push</text>
-
-  <!-- Arrow to Payment -->
-  <line x1="1235" y1="232" x2="1235" y2="302" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
-  <rect x="1126" y="246" width="218" height="36" rx="10" fill="#FFFFFF" stroke="#DCECE0"/>
-  <text x="1235" y="262" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">Sync HTTP</text>
-  <text x="1235" y="276" text-anchor="middle" fill="#4A6459" font-size="10.5">Checkout · Confirm Payment</text>
-
-  <!-- MIDDLE LAYER: 4 DOMAIN SERVICES -->
-  <!-- 1. Catalog Domain -->
-  <g filter="url(#cardShadow)">
-    <rect x="52" y="310" width="306" height="148" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="52" y="310" width="306" height="40" rx="16" fill="#0C3B2E"/>
-    <rect x="52" y="334" width="306" height="16" fill="#0C3B2E"/>
-    <text x="205" y="336" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Catalog Domain</text>
-    <text x="205" y="376" text-anchor="middle" fill="#0C3B2E" font-size="13" font-weight="700">catalog-service</text>
-    <text x="205" y="400" text-anchor="middle" fill="#4A6459" font-size="12">Artworks · Search &amp; Filtering</text>
-    <text x="205" y="420" text-anchor="middle" fill="#4A6459" font-size="12">Watchlist · Collector Profiles</text>
-    <text x="205" y="444" text-anchor="middle" fill="#6D9773" font-size="11" font-weight="700">Read-Cached (Redis)</text>
-  </g>
-
-  <!-- 2. Bidding Domain -->
-  <g filter="url(#cardShadow)">
-    <rect x="394" y="310" width="312" height="148" rx="16" fill="#FFFFFF" stroke="#FFBA00" stroke-width="3"/>
-    <rect x="394" y="310" width="312" height="40" rx="16" fill="#B46617"/>
-    <rect x="394" y="334" width="312" height="16" fill="#B46617"/>
-    <text x="550" y="336" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Bidding Domain ★</text>
-    <text x="550" y="376" text-anchor="middle" fill="#0C3B2E" font-size="13" font-weight="700">bidding-service</text>
-    <text x="550" y="400" text-anchor="middle" fill="#4A6459" font-size="12">Real-Time Bids · Concurrency Locks</text>
-    <text x="550" y="420" text-anchor="middle" fill="#4A6459" font-size="12">5s Anti-Sniping · Auction Closing</text>
-    <text x="550" y="444" text-anchor="middle" fill="#B46617" font-size="11" font-weight="700">Independently Scalable (Stateless)</text>
-  </g>
-
-  <!-- 3. Notification Domain -->
-  <g filter="url(#cardShadow)">
-    <rect x="742" y="310" width="306" height="148" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="742" y="310" width="306" height="40" rx="16" fill="#0C3B2E"/>
-    <rect x="742" y="334" width="306" height="16" fill="#0C3B2E"/>
-    <text x="895" y="336" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Notification Domain</text>
-    <text x="895" y="376" text-anchor="middle" fill="#0C3B2E" font-size="13" font-weight="700">notification-service</text>
-    <text x="895" y="400" text-anchor="middle" fill="#4A6459" font-size="12">Instant Live Alerts (&lt; 1s)</text>
-    <text x="895" y="420" text-anchor="middle" fill="#4A6459" font-size="12">Alert History &amp; Broadcasts</text>
-    <text x="895" y="444" text-anchor="middle" fill="#6D9773" font-size="11" font-weight="700">Stateless Push Fan-Out (Redis)</text>
-  </g>
-
-  <!-- 4. Payment Domain -->
-  <g filter="url(#cardShadow)">
-    <rect x="1084" y="310" width="304" height="148" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="1084" y="310" width="304" height="40" rx="16" fill="#0C3B2E"/>
-    <rect x="1084" y="334" width="304" height="16" fill="#0C3B2E"/>
-    <text x="1236" y="336" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Payment Domain</text>
-    <text x="1236" y="376" text-anchor="middle" fill="#0C3B2E" font-size="13" font-weight="700">payment-service</text>
-    <text x="1236" y="400" text-anchor="middle" fill="#4A6459" font-size="12">Idempotent Winner Checkout</text>
-    <text x="1236" y="420" text-anchor="middle" fill="#4A6459" font-size="12">Immutable Append-Only Audit Log</text>
-    <text x="1236" y="444" text-anchor="middle" fill="#6D9773" font-size="11" font-weight="700">Local Mock Payment Gateway</text>
-  </g>
-
-  <!-- ASYNC EVENT BUS (CENTERPIECE) -->
-  <g filter="url(#cardShadow)">
-    <rect x="52" y="556" width="1336" height="84" rx="16" fill="#FFF7EC" stroke="#B46617" stroke-width="2.6"/>
-    <text x="720" y="590" text-anchor="middle" fill="#8A480D" font-size="17" font-weight="800">Asynchronous Event Bus — RabbitMQ (auction.events + Dead Letter Queue)</text>
-    <text x="720" y="616" text-anchor="middle" fill="#6F4416" font-size="12.5">All Cross-Service Integration Is Asynchronous · Transactional Outbox · Durable Quorum Queues · 0% Data Loss</text>
-  </g>
-
-  <!-- Async Event Arrows between Services and RabbitMQ -->
-  <!-- Catalog <-> Event Bus -->
-  <line x1="158" y1="458" x2="158" y2="548" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <line x1="252" y1="554" x2="252" y2="466" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <rect x="58" y="476" width="132" height="44" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="124" y="494" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Publishes</text>
-  <text x="124" y="510" text-anchor="middle" fill="#6F4416" font-size="10.5">auction.created</text>
-
-  <rect x="206" y="476" width="150" height="44" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="281" y="494" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Consumes</text>
-  <text x="281" y="510" text-anchor="middle" fill="#6F4416" font-size="10.5">bid.placed · closed</text>
-
-  <!-- Bidding <-> Event Bus -->
-  <line x1="490" y1="554" x2="490" y2="466" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <line x1="610" y1="458" x2="610" y2="548" stroke="#B46617" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <rect x="404" y="476" width="130" height="44" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="469" y="494" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Consumes</text>
-  <text x="469" y="510" text-anchor="middle" fill="#6F4416" font-size="10.5">auction.created</text>
-
-  <rect x="548" y="472" width="174" height="52" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="635" y="489" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Publishes</text>
-  <text x="635" y="504" text-anchor="middle" fill="#6F4416" font-size="10">bid.placed · bid.outbid</text>
-  <text x="635" y="517" text-anchor="middle" fill="#6F4416" font-size="10">ending_soon · closed</text>
-
-  <!-- Notification <- Event Bus -->
-  <line x1="895" y1="554" x2="895" y2="466" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <rect x="794" y="474" width="202" height="48" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="895" y="492" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Consumes</text>
-  <text x="895" y="510" text-anchor="middle" fill="#6F4416" font-size="10.5">bid.outbid · ending_soon · closed</text>
-
-  <!-- Payment <- Event Bus -->
-  <line x1="1236" y1="554" x2="1236" y2="466" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <rect x="1152" y="476" width="168" height="44" rx="8" fill="#FFFDF8" stroke="#EBC999"/>
-  <text x="1236" y="494" text-anchor="middle" fill="#8A480D" font-size="10.5" font-weight="800">Consumes</text>
-  <text x="1236" y="510" text-anchor="middle" fill="#6F4416" font-size="10.5">auction.closed</text>
-
-  <!-- BOTTOM LAYER: Strict Isolated Data Stores (Database-per-Service) -->
-  <text x="56" y="676" fill="#0C3B2E" font-size="12" font-weight="800" letter-spacing="0.5">STRICT DATA ISOLATION — ZERO SHARED DATABASES (DATABASE-PER-SERVICE)</text>
-
-  <g filter="url(#cardShadow)">
-    <rect x="52" y="690" width="306" height="82" rx="14" fill="#FFFFFF" stroke="#B7DEC3" stroke-width="1.8"/>
-    <text x="205" y="722" text-anchor="middle" fill="#0C3B2E" font-size="14" font-weight="800">Catalog DB + Object Storage</text>
-    <text x="205" y="746" text-anchor="middle" fill="#4A6459" font-size="12">PostgreSQL + SeaweedFS (S3 Images)</text>
-  </g>
-
-  <g filter="url(#cardShadow)">
-    <rect x="394" y="690" width="312" height="82" rx="14" fill="#FFFFFF" stroke="#F0D078" stroke-width="1.8"/>
-    <text x="550" y="722" text-anchor="middle" fill="#8A480D" font-size="14" font-weight="800">Bidding DB + Redis Pub/Sub</text>
-    <text x="550" y="746" text-anchor="middle" fill="#6F4416" font-size="12">PostgreSQL (ACID Locks) + Live Fan-Out</text>
-  </g>
-
-  <g filter="url(#cardShadow)">
-    <rect x="742" y="690" width="306" height="82" rx="14" fill="#FFFFFF" stroke="#B7DEC3" stroke-width="1.8"/>
-    <text x="895" y="722" text-anchor="middle" fill="#0C3B2E" font-size="14" font-weight="800">Notification DB + Redis</text>
-    <text x="895" y="746" text-anchor="middle" fill="#4A6459" font-size="12">PostgreSQL History + Push Channels</text>
-  </g>
-
-  <g filter="url(#cardShadow)">
-    <rect x="1084" y="690" width="304" height="82" rx="14" fill="#FFFFFF" stroke="#B7DEC3" stroke-width="1.8"/>
-    <text x="1236" y="722" text-anchor="middle" fill="#0C3B2E" font-size="14" font-weight="800">Payment DB</text>
-    <text x="1236" y="746" text-anchor="middle" fill="#4A6459" font-size="12">PostgreSQL + Append-Only Audit Log</text>
-  </g>
-
-  <!-- Legend Bar -->
-  <rect x="52" y="796" width="1336" height="44" rx="12" fill="#FFFFFF" stroke="#DCECE0"/>
-  <line x1="82" y1="818" x2="128" y2="818" stroke="#0C3B2E" stroke-width="2.8" marker-end="url(#arr-sync)"/>
-  <text x="140" y="823" fill="#0C3B2E" font-size="12.5" font-weight="700">Synchronous Request (HTTP / REST)</text>
-
-  <line x1="430" y1="818" x2="476" y2="818" stroke="#B46617" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
-  <text x="488" y="823" fill="#8A480D" font-size="12.5" font-weight="700">Asynchronous Domain Event (RabbitMQ)</text>
-
-  <line x1="806" y1="818" x2="852" y2="818" stroke="#2B6CB0" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-ws)"/>
-  <text x="864" y="823" fill="#2B6CB0" font-size="12.5" font-weight="700">Real-Time Push (WebSocket via Redis)</text>
-
-  <text x="1364" y="823" text-anchor="end" fill="#4A6459" font-size="12" font-weight="700">No Direct Service-to-Service Calls</text>
-=======
-  <!-- Background -->
-  <rect width="1600" height="1060" fill="#F3FAF5"/>
-
-  <!-- Header Banner -->
-  <rect x="28" y="20" width="1544" height="74" rx="16" fill="#0C3B2E" filter="url(#shadow)"/>
-  <text x="56" y="54" fill="#FFFFFF" font-size="24" font-weight="800" letter-spacing="0.4">MUNA — Online Art Auction Platform · System Architecture</text>
-  <text x="56" y="78" fill="#CBE2D4" font-size="13.5" font-weight="500">Hybrid Service-Based + Event-Driven · 4 Domain Services · Strict DB Isolation · 100% Local Self-Contained Docker / Kubernetes</text>
-  <rect x="1290" y="37" width="256" height="40" rx="20" fill="#FFBA00"/>
-  <text x="1418" y="62" text-anchor="middle" fill="#0C3B2E" font-size="13" font-weight="800">Coverage 95.03% · Failover 0.76s</text>
-
-  <!-- EDGE NETWORK BOUNDARY -->
-  <rect x="28" y="112" width="1544" height="202" rx="18" fill="#FFFFFF" fill-opacity="0.72" stroke="#6D9773" stroke-width="2" stroke-dasharray="8 6"/>
-  <rect x="48" y="100" width="290" height="24" rx="12" fill="#6D9773"/>
-  <text x="193" y="116" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">EDGE NETWORK (Public Entry &amp; Proxying)</text>
-
-  <!-- Client Browser -->
+  <!-- Row 1: Client <-> API Gateway -->
   <g filter="url(#shadow)">
-    <rect x="64" y="146" width="290" height="136" rx="14" fill="#FFFFFF" stroke="#DCECE0" stroke-width="1.5"/>
-    <rect x="64" y="146" width="290" height="34" rx="14" fill="#0C3B2E"/>
-    <rect x="64" y="166" width="290" height="14" fill="#0C3B2E"/>
-    <text x="209" y="168" text-anchor="middle" fill="#FFBA00" font-size="13" font-weight="800">COLLECTOR / ARTIST BROWSER</text>
-    <text x="82" y="204" fill="#0C3B2E" font-size="12.5" font-weight="700">MUNA Accessible Web App</text>
-    <text x="82" y="224" fill="#4A6459" font-size="11.5">• Zero-scroll 100vh UI, local-tz display</text>
-    <text x="82" y="242" fill="#4A6459" font-size="11.5">• Profile Switcher + Bearer muna:&lt;user&gt;</text>
-    <text x="82" y="260" fill="#4A6459" font-size="11.5">• Live WebSockets (Auction + Alerts)</text>
-  </g>
-
-  <!-- Frontend Nginx -->
-  <g filter="url(#shadow)">
-    <rect x="444" y="146" width="330" height="136" rx="14" fill="#FFFFFF" stroke="#DCECE0" stroke-width="1.5"/>
-    <rect x="444" y="146" width="330" height="34" rx="14" fill="#6D9773"/>
-    <rect x="444" y="166" width="330" height="14" fill="#6D9773"/>
-    <text x="609" y="168" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">frontend · React 19 + Nginx (:3000)</text>
-    <text x="462" y="204" fill="#0C3B2E" font-size="12" font-weight="700">Static SPA + Reverse Proxy (2 replicas K8s)</text>
-    <text x="462" y="224" fill="#4A6459" font-size="11.5">• Offline-bundled Fraunces + Jakarta fonts</text>
-    <text x="462" y="242" fill="#4A6459" font-size="11.5">• Proxies /api/** &amp; /ws/** → api-gateway</text>
-    <text x="462" y="260" fill="#4A6459" font-size="11.5">• 25MB multipart upload support for art</text>
-  </g>
-
-  <!-- API Gateway -->
-  <g filter="url(#shadow)">
-    <rect x="874" y="138" width="664" height="152" rx="14" fill="#FFFFFF" stroke="#0C3B2E" stroke-width="2"/>
-    <rect x="874" y="138" width="664" height="34" rx="14" fill="#0C3B2E"/>
-    <rect x="874" y="158" width="664" height="14" fill="#0C3B2E"/>
-    <text x="1206" y="160" text-anchor="middle" fill="#FFBA00" font-size="13.5" font-weight="800">api-gateway · Spring Cloud Gateway WebFlux (:8080 · 2 replicas K8s)</text>
-
-    <rect x="894" y="186" width="196" height="86" rx="10" fill="#EDF9F1" stroke="#B7DEC3"/>
-    <text x="992" y="206" text-anchor="middle" fill="#0C3B2E" font-size="12" font-weight="800">Bearer Token Auth</text>
-    <text x="906" y="225" fill="#3B564B" font-size="11">• Validates Bearer muna:&lt;id&gt;</text>
-    <text x="906" y="242" fill="#3B564B" font-size="11">• Rejects bad tokens (401)</text>
-    <text x="906" y="259" fill="#3B564B" font-size="11">• Injects X-Authenticated-User</text>
-
-    <rect x="1106" y="186" width="204" height="86" rx="10" fill="#FFF7E2" stroke="#F0D078"/>
-    <text x="1208" y="206" text-anchor="middle" fill="#8A480D" font-size="12" font-weight="800">Redis Rate Limiter</text>
-    <text x="1118" y="225" fill="#6F4416" font-size="11">• Stateless INCR / 60s bucket</text>
-    <text x="1118" y="242" fill="#6F4416" font-size="11">• X-RateLimit-* headers + 429</text>
-    <text x="1118" y="259" fill="#6F4416" font-size="11">• Fail-open if Redis restarts</text>
-
-    <rect x="1326" y="186" width="196" height="86" rx="10" fill="#EDF9F1" stroke="#B7DEC3"/>
-    <text x="1424" y="206" text-anchor="middle" fill="#0C3B2E" font-size="12" font-weight="800">Edge Routing + WS</text>
-    <text x="1338" y="225" fill="#3B564B" font-size="11">• HTTP /api/** &amp; /health/*</text>
-    <text x="1338" y="242" fill="#3B564B" font-size="11">• WS /ws/auctions, /ws/notif</text>
-    <text x="1338" y="259" fill="#3B564B" font-size="11">• Blocks /api/internal/**</text>
-  </g>
-
-  <!-- Edge arrows -->
-  <line x1="354" y1="214" x2="438" y2="214" stroke="#0C3B2E" stroke-width="2.4" marker-end="url(#arrow-forest)"/>
-  <text x="396" y="204" text-anchor="middle" fill="#0C3B2E" font-size="10.5" font-weight="700">HTTP / WS</text>
-  <line x1="774" y1="214" x2="868" y2="214" stroke="#0C3B2E" stroke-width="2.4" marker-end="url(#arrow-forest)"/>
-  <text x="821" y="204" text-anchor="middle" fill="#0C3B2E" font-size="10.5" font-weight="700">/api &amp; /ws</text>
-
-  <!-- DOMAIN SERVICES LAYER -->
-  <rect x="28" y="346" width="1544" height="316" rx="18" fill="#FFFFFF" fill-opacity="0.72" stroke="#0C3B2E" stroke-width="2" stroke-dasharray="8 6"/>
-  <rect x="48" y="334" width="460" height="24" rx="12" fill="#0C3B2E"/>
-  <text x="278" y="350" text-anchor="middle" fill="#FFBA00" font-size="11.5" font-weight="700">STATELESS DOMAIN SERVICES (Java 21 · Spring Boot 4.2 · Hexagonal + ArchUnit)</text>
-
-  <!-- Gateway fan-out bus -->
-  <line x1="1206" y1="290" x2="1206" y2="326" stroke="#0C3B2E" stroke-width="2.4"/>
-  <line x1="226" y1="326" x2="1376" y2="326" stroke="#0C3B2E" stroke-width="2.4"/>
-  <line x1="226" y1="326" x2="226" y2="374" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <line x1="606" y1="326" x2="606" y2="374" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <line x1="990" y1="326" x2="990" y2="374" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <line x1="1376" y1="326" x2="1376" y2="374" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-
-  <!-- 1. catalog-service -->
-  <g filter="url(#shadow)">
-    <rect x="52" y="382" width="350" height="254" rx="14" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="52" y="382" width="350" height="38" rx="14" fill="#0C3B2E"/>
-    <rect x="52" y="404" width="350" height="16" fill="#0C3B2E"/>
-    <text x="227" y="406" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="800">1. catalog-service</text>
-    <text x="70" y="442" fill="#0C3B2E" font-size="12" font-weight="700">Artworks · Search · Watchlist · Profiles</text>
-    <text x="70" y="464" fill="#4A6459" font-size="11.5">• POST /api/artworks → SeaweedFS S3</text>
-    <text x="70" y="483" fill="#4A6459" font-size="11.5">• GET /api/auctions (server-side q/filter/OPEN)</text>
-    <text x="70" y="502" fill="#4A6459" font-size="11.5">• O(1) versioned Redis cache (&lt; 500ms)</text>
-    <text x="70" y="521" fill="#4A6459" font-size="11.5">• Watchlist (active-only) &amp; Profiles API</text>
-    <text x="70" y="540" fill="#B46617" font-size="11.5" font-weight="700">• Publishes: auction.created (Outbox)</text>
-    <text x="70" y="559" fill="#2B6CB0" font-size="11.5" font-weight="700">• Consumes: bid.placed, auction.closed</text>
-    <rect x="70" y="578" width="314" height="42" rx="10" fill="#EDF9F1"/>
-    <text x="227" y="596" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">K8s: 2 replicas · Readiness db+rabbit+redis</text>
-    <text x="227" y="612" text-anchor="middle" fill="#4E7A58" font-size="11" font-weight="700">JaCoCo Line Coverage: 89.95% (≥ 85%)</text>
-  </g>
-
-  <!-- 2. bidding-service (Core Architectural Quantum) -->
-  <g filter="url(#shadow)">
-    <rect x="424" y="382" width="366" height="254" rx="14" fill="#FFFFFF" stroke="#FFBA00" stroke-width="3"/>
-    <rect x="424" y="382" width="366" height="38" rx="14" fill="#B46617"/>
-    <rect x="424" y="404" width="366" height="16" fill="#B46617"/>
-    <text x="607" y="406" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="800">2. bidding-service ★ Core Quantum</text>
-    <text x="442" y="442" fill="#0C3B2E" font-size="12" font-weight="700">Real-Time Bids · Concurrency · Soft-Close</text>
-    <text x="442" y="464" fill="#4A6459" font-size="11.5">• ACID SELECT ... FOR UPDATE (strict UTC)</text>
-    <text x="442" y="483" fill="#4A6459" font-size="11.5">• 5s Anti-Sniping Soft-Close (atomic)</text>
-    <text x="442" y="502" fill="#4A6459" font-size="11.5">• ShedLock closing + Outbox (SKIP LOCKED)</text>
-    <text x="442" y="521" fill="#4A6459" font-size="11.5">• WS /ws/auctions/{id} ← Redis Pub/Sub</text>
-    <text x="442" y="540" fill="#B46617" font-size="11.5" font-weight="700">• Publishes: bid.placed/outbid, ending, closed</text>
-    <text x="442" y="559" fill="#2B6CB0" font-size="11.5" font-weight="700">• Consumes: auction.created (idempotent)</text>
-    <rect x="442" y="578" width="330" height="42" rx="10" fill="#FFF7E2" stroke="#F0D078"/>
-    <text x="607" y="596" text-anchor="middle" fill="#8A480D" font-size="11" font-weight="800">K8s HPA: 2 → 10 replicas (CPU 60%) · p95 78.9ms</text>
-    <text x="607" y="612" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">JaCoCo Line Coverage: 100.00% (≥ 95%)</text>
-  </g>
-
-  <!-- 3. notification-service -->
-  <g filter="url(#shadow)">
-    <rect x="812" y="382" width="356" height="254" rx="14" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="812" y="382" width="356" height="38" rx="14" fill="#0C3B2E"/>
-    <rect x="812" y="404" width="356" height="16" fill="#0C3B2E"/>
-    <text x="990" y="406" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="800">3. notification-service</text>
-    <text x="830" y="442" fill="#0C3B2E" font-size="12" font-weight="700">Instant Alerts (&lt; 1s) &amp; History Feed</text>
-    <text x="830" y="464" fill="#4A6459" font-size="11.5">• Idempotent ingestion (source_event_id UNIQUE)</text>
-    <text x="830" y="483" fill="#4A6459" font-size="11.5">• 1-to-1 rows (outbid/won) + single-row</text>
-    <text x="830" y="502" fill="#4A6459" font-size="11.5">  ALL broadcast (zero write amplification)</text>
-    <text x="830" y="521" fill="#4A6459" font-size="11.5">• WS /ws/notifications/{user} ← Redis fan-out</text>
-    <text x="830" y="540" fill="#4A6459" font-size="11.5">• GET /api/notifications + mark-read + pruning</text>
-    <text x="830" y="559" fill="#2B6CB0" font-size="11.5" font-weight="700">• Consumes: bid.outbid, ending_soon, closed</text>
-    <rect x="830" y="578" width="320" height="42" rx="10" fill="#EDF9F1"/>
-    <text x="990" y="596" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">K8s: 2 replicas · Readiness db+rabbit+redis</text>
-    <text x="990" y="612" text-anchor="middle" fill="#4E7A58" font-size="11" font-weight="700">JaCoCo Line Coverage: 92.41% (≥ 85%)</text>
-  </g>
-
-  <!-- 4. payment-service -->
-  <g filter="url(#shadow)">
-    <rect x="1190" y="382" width="358" height="254" rx="14" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
-    <rect x="1190" y="382" width="358" height="38" rx="14" fill="#0C3B2E"/>
-    <rect x="1190" y="404" width="358" height="16" fill="#0C3B2E"/>
-    <text x="1369" y="406" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="800">4. payment-service</text>
-    <text x="1208" y="442" fill="#0C3B2E" font-size="12" font-weight="700">Idempotent Checkout &amp; Immutable Audit</text>
-    <text x="1208" y="464" fill="#4A6459" font-size="11.5">• Strictly idempotent per auction_id UNIQUE</text>
-    <text x="1208" y="483" fill="#4A6459" font-size="11.5">• Local MockPaymentGateway (1.2s latency +</text>
-    <text x="1208" y="502" fill="#4A6459" font-size="11.5">  decline simulation &amp; retry support)</text>
-    <text x="1208" y="521" fill="#4A6459" font-size="11.5">• Append-only payment_audit_log enforced</text>
-    <text x="1208" y="540" fill="#4A6459" font-size="11.5">  by PostgreSQL BEFORE UPDATE/DELETE triggers</text>
-    <text x="1208" y="559" fill="#2B6CB0" font-size="11.5" font-weight="700">• Consumes: auction.closed (quorum + DLQ)</text>
-    <rect x="1208" y="578" width="322" height="42" rx="10" fill="#EDF9F1"/>
-    <text x="1369" y="596" text-anchor="middle" fill="#0C3B2E" font-size="11" font-weight="700">K8s: 2 replicas · Readiness db+rabbit</text>
-    <text x="1369" y="612" text-anchor="middle" fill="#4E7A58" font-size="11" font-weight="700">JaCoCo Line Coverage: 99.20% (≥ 95%)</text>
-  </g>
-
-  <!-- DATA NETWORK BOUNDARY -->
-  <rect x="28" y="692" width="1544" height="302" rx="18" fill="#FFFFFF" fill-opacity="0.80" stroke="#B46617" stroke-width="2" stroke-dasharray="8 6"/>
-  <rect x="48" y="680" width="470" height="24" rx="12" fill="#B46617"/>
-  <text x="283" y="696" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">DATA NETWORK (Isolated Stores, Event Broker, Real-Time Pub/Sub &amp; S3)</text>
-
-  <!-- Vertical Connectors from Services to Data Layer -->
-  <!-- catalog -> catalog_db & SeaweedFS -->
-  <line x1="150" y1="636" x2="150" y2="722" stroke="#4E7A58" stroke-width="2.2" marker-end="url(#arrow-sage)"/>
-  <line x1="280" y1="636" x2="280" y2="722" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <!-- bidding -> bidding_db -->
-  <line x1="570" y1="636" x2="570" y2="722" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <!-- notification -> notification_db -->
-  <line x1="940" y1="636" x2="940" y2="722" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-  <!-- payment -> payment_db -->
-  <line x1="1369" y1="636" x2="1369" y2="722" stroke="#0C3B2E" stroke-width="2.2" marker-end="url(#arrow-forest)"/>
-
-  <!-- Async Event Bus connectors -->
-  <line x1="340" y1="636" x2="340" y2="854" stroke="#B46617" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrow-ochre)"/>
-  <line x1="650" y1="636" x2="650" y2="854" stroke="#B46617" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#arrow-ochre)"/>
-  <line x1="1040" y1="636" x2="1040" y2="854" stroke="#2B6CB0" stroke-width="2" stroke-dasharray="5 3" marker-start="url(#arrow-blue)"/>
-  <line x1="1250" y1="636" x2="1250" y2="854" stroke="#2B6CB0" stroke-width="2" stroke-dasharray="5 3" marker-start="url(#arrow-blue)"/>
-
-  <!-- Row 1 of Data Layer: SeaweedFS S3 + 4 Isolated PostgreSQL DBs -->
-  <g filter="url(#shadow)">
-    <rect x="52" y="728" width="184" height="106" rx="12" fill="#EDF9F1" stroke="#4E7A58" stroke-width="1.8"/>
-    <text x="144" y="752" text-anchor="middle" fill="#0C3B2E" font-size="12.5" font-weight="800">SeaweedFS 3.85 (S3)</text>
-    <text x="144" y="772" text-anchor="middle" fill="#4A6459" font-size="11">object-storage:9000</text>
-    <text x="144" y="792" text-anchor="middle" fill="#4A6459" font-size="10.8">Bucket: artworks</text>
-    <text x="144" y="810" text-anchor="middle" fill="#4E7A58" font-size="10.5" font-weight="700">High-res images only</text>
-  </g>
-
-  <!-- PostgreSQL Container Group -->
-  <g filter="url(#shadow)">
-    <rect x="254" y="722" width="1294" height="118" rx="14" fill="#FFFFFF" stroke="#0C3B2E" stroke-width="1.8"/>
-    <text x="274" y="742" fill="#0C3B2E" font-size="11.5" font-weight="800">PostgreSQL 17 (UTC) · Database-per-Service · Role-per-Service · REVOKE CONNECT FROM PUBLIC</text>
-
-    <rect x="272" y="752" width="290" height="76" rx="10" fill="#F4FBF6" stroke="#B7DEC3"/>
-    <text x="417" y="772" text-anchor="middle" fill="#0C3B2E" font-size="12" font-weight="800">catalog_db (catalog_user)</text>
-    <text x="417" y="791" text-anchor="middle" fill="#4A6459" font-size="10.8">artworks · catalog_auctions · watchlist</text>
-    <text x="417" y="809" text-anchor="middle" fill="#4A6459" font-size="10.8">collector_profiles · outbox_events</text>
-
-    <rect x="580" y="752" width="308" height="76" rx="10" fill="#FFF8E8" stroke="#F0D078"/>
-    <text x="734" y="772" text-anchor="middle" fill="#8A480D" font-size="12" font-weight="800">bidding_db (bidding_user)</text>
-    <text x="734" y="791" text-anchor="middle" fill="#6F4416" font-size="10.8">auctions (row lock) · bids (seq UNIQUE)</text>
-    <text x="734" y="809" text-anchor="middle" fill="#6F4416" font-size="10.8">outbox_events · shedlock</text>
-
-    <rect x="906" y="752" width="298" height="76" rx="10" fill="#F4FBF6" stroke="#B7DEC3"/>
-    <text x="1055" y="772" text-anchor="middle" fill="#0C3B2E" font-size="12" font-weight="800">notification_db (notification_user)</text>
-    <text x="1055" y="791" text-anchor="middle" fill="#4A6459" font-size="10.8">notifications (source_event_id UNIQUE)</text>
-    <text x="1055" y="809" text-anchor="middle" fill="#4A6459" font-size="10.8">1-to-1 rows + single-row ALL broadcasts</text>
-
-    <rect x="1222" y="752" width="308" height="76" rx="10" fill="#F4FBF6" stroke="#B7DEC3"/>
-    <text x="1376" y="772" text-anchor="middle" fill="#0C3B2E" font-size="12" font-weight="800">payment_db (payment_user)</text>
-    <text x="1376" y="791" text-anchor="middle" fill="#4A6459" font-size="10.8">payments (auction_id UNIQUE)</text>
-    <text x="1376" y="809" text-anchor="middle" fill="#4A6459" font-size="10.8">payment_audit_log (immutable trigger)</text>
-  </g>
-
-  <!-- Row 2 of Data Layer: RabbitMQ + Redis -->
-  <g filter="url(#shadow)">
-    <rect x="52" y="860" width="932" height="114" rx="14" fill="#FFF7EC" stroke="#B46617" stroke-width="2"/>
-    <text x="74" y="885" fill="#8A480D" font-size="13.5" font-weight="800">RabbitMQ 4.1 (vhost: auction · per-service prefix-scoped credentials · Publisher Confirms)</text>
-    <text x="74" y="908" fill="#5C3B14" font-size="11.5">• Durable Topic Exchange: auction.events  →  auction.created · bid.placed · bid.outbid · auction.ending_soon · auction.closed</text>
-    <text x="74" y="929" fill="#5C3B14" font-size="11.5">• Durable Quorum Queues: catalog.auction.events · bidding.auction.created · notification.auction.events · payment.auction.closed</text>
-    <text x="74" y="950" fill="#B46617" font-size="11.5" font-weight="700">• Fault Isolation: Dead Letter Exchange (auction.events.dlx) → Durable Quorum DLQ (auction.events.dlq) · 0% Data Loss</text>
+    <rect x="250" y="68" width="230" height="64" rx="14" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
+    <text x="365" y="96" text-anchor="middle" fill="#0C3B2E" font-size="15.5" font-weight="800">MUNA Web App</text>
+    <text x="365" y="116" text-anchor="middle" fill="#5A7268" font-size="12">Collectors &amp; Artists</text>
   </g>
 
   <g filter="url(#shadow)">
-    <rect x="1008" y="860" width="540" height="114" rx="14" fill="#EEF6FF" stroke="#2B6CB0" stroke-width="2"/>
-    <text x="1030" y="885" fill="#1E4E8C" font-size="13.5" font-weight="800">Redis 7.2 (Stateless Fan-Out · Read Cache · Rate Limit)</text>
-    <text x="1030" y="908" fill="#2A4365" font-size="11.5">• Pub/Sub: bidding:auction:* &amp; notification:user:* / broadcast</text>
-    <text x="1030" y="929" fill="#2A4365" font-size="11.5">• Catalog Read Cache: catalog:search:v&lt;epoch&gt;:* (O(1) INCR evict)</text>
-    <text x="1030" y="950" fill="#2B6CB0" font-size="11.5" font-weight="700">• Edge Rate Limit: gateway:ratelimit:&lt;ip&gt;:&lt;min&gt; (edge+data nets)</text>
+    <rect x="680" y="68" width="310" height="64" rx="14" fill="#0C3B2E"/>
+    <text x="835" y="96" text-anchor="middle" fill="#FFBA00" font-size="16" font-weight="800">API Gateway</text>
+    <text x="835" y="116" text-anchor="middle" fill="#D5EAE0" font-size="12">Routing · Auth · Rate Limit</text>
   </g>
 
-  <!-- Footer Legend -->
-  <rect x="28" y="1008" width="1544" height="36" rx="10" fill="#FFFFFF" stroke="#DCECE0"/>
-  <line x1="52" y1="1026" x2="88" y2="1026" stroke="#0C3B2E" stroke-width="2.5" marker-end="url(#arrow-forest)"/>
-  <text x="98" y="1030" fill="#0C3B2E" font-size="11.5" font-weight="600">Sync HTTP / WS / SQL</text>
+  <line x1="480" y1="90" x2="672" y2="90" stroke="#0C3B2E" stroke-width="2.6" marker-end="url(#arr-sync)"/>
+  <text x="576" y="82" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Sync HTTP</text>
 
-  <line x1="274" y1="1026" x2="310" y2="1026" stroke="#B46617" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#arrow-ochre)"/>
-  <text x="320" y="1030" fill="#8A480D" font-size="11.5" font-weight="600">Async Outbox Publish (RabbitMQ)</text>
+  <line x1="676" y1="114" x2="488" y2="114" stroke="#2B6CB0" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arr-ws)"/>
+  <text x="582" y="131" text-anchor="middle" fill="#2B6CB0" font-size="11.5" font-weight="700">Real-Time Push (WS)</text>
 
-  <line x1="560" y1="1026" x2="596" y2="1026" stroke="#2B6CB0" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#arrow-blue)"/>
-  <text x="606" y="1030" fill="#1E4E8C" font-size="11.5" font-weight="600">Async Event Consume / Redis Fan-Out</text>
+  <!-- Sync Bus: Gateway -> 4 Services -->
+  <line x1="835" y1="132" x2="835" y2="170" stroke="#0C3B2E" stroke-width="2.5"/>
+  <line x1="170" y1="170" x2="1070" y2="170" stroke="#0C3B2E" stroke-width="2.5"/>
 
-  <line x1="874" y1="1026" x2="910" y2="1026" stroke="#4E7A58" stroke-width="2.5" marker-end="url(#arrow-sage)"/>
-  <text x="920" y="1030" fill="#4E7A58" font-size="11.5" font-weight="600">S3 Binary Image Stream</text>
+  <!-- Catalog connector -->
+  <line x1="170" y1="170" x2="170" y2="234" stroke="#0C3B2E" stroke-width="2.5" marker-end="url(#arr-sync)"/>
+  <text x="170" y="207" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700" paint-order="stroke" stroke="#F4FBF6" stroke-width="6">Browse · Upload · Create</text>
 
-  <text x="1552" y="1030" text-anchor="end" fill="#4A6459" font-size="11.5" font-weight="700">Verified: k6 bid p95 78.9ms · browse p95 74.0ms · 0% 5xx · 95.03% Coverage</text>
->>>>>>> dc43255d9afeb1380ae34bed31865bec5f8f9944
+  <!-- Bidding connector -->
+  <line x1="454" y1="170" x2="454" y2="234" stroke="#0C3B2E" stroke-width="2.5" marker-end="url(#arr-sync)"/>
+  <line x1="488" y1="240" x2="488" y2="178" stroke="#2B6CB0" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-ws)"/>
+  <text x="470" y="207" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700" paint-order="stroke" stroke="#F4FBF6" stroke-width="6">Place Bid / Live Prices</text>
+
+  <!-- Notification connector -->
+  <line x1="754" y1="170" x2="754" y2="234" stroke="#0C3B2E" stroke-width="2.5" marker-end="url(#arr-sync)"/>
+  <line x1="788" y1="240" x2="788" y2="178" stroke="#2B6CB0" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#arr-ws)"/>
+  <text x="770" y="207" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700" paint-order="stroke" stroke="#F4FBF6" stroke-width="6">Alerts / Live Push</text>
+
+  <!-- Payment connector -->
+  <line x1="1070" y1="170" x2="1070" y2="234" stroke="#0C3B2E" stroke-width="2.5" marker-end="url(#arr-sync)"/>
+  <text x="1070" y="207" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700" paint-order="stroke" stroke="#F4FBF6" stroke-width="6">Checkout &amp; Pay</text>
+
+  <!-- Row 2: 4 Clean Domain Services (each with its own attached isolated DB) -->
+  <!-- 1. Catalog -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="242" width="236" height="136" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
+    <rect x="52" y="242" width="236" height="36" rx="16" fill="#0C3B2E"/>
+    <rect x="52" y="264" width="236" height="14" fill="#0C3B2E"/>
+    <text x="170" y="266" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Catalog Service</text>
+    <text x="170" y="302" text-anchor="middle" fill="#0C3B2E" font-size="12.5" font-weight="600">Artworks · Search · Profiles</text>
+    <rect x="72" y="324" width="196" height="38" rx="10" fill="#EDF9F1" stroke="#B7DEC3"/>
+    <text x="170" y="347" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Catalog DB + S3 + Cache</text>
+  </g>
+
+  <!-- 2. Bidding -->
+  <g filter="url(#shadow)">
+    <rect x="352" y="242" width="236" height="136" rx="16" fill="#FFFFFF" stroke="#FFBA00" stroke-width="3"/>
+    <rect x="352" y="242" width="236" height="36" rx="16" fill="#B46617"/>
+    <rect x="352" y="264" width="236" height="14" fill="#B46617"/>
+    <text x="470" y="266" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Bidding Service ★</text>
+    <text x="470" y="302" text-anchor="middle" fill="#0C3B2E" font-size="12.5" font-weight="600">Live Bids · Soft-Close · Closing</text>
+    <rect x="372" y="324" width="196" height="38" rx="10" fill="#FFF7E2" stroke="#F0D078"/>
+    <text x="470" y="347" text-anchor="middle" fill="#8A480D" font-size="11.5" font-weight="700">Bidding DB + Redis Pub/Sub</text>
+  </g>
+
+  <!-- 3. Notification -->
+  <g filter="url(#shadow)">
+    <rect x="652" y="242" width="236" height="136" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
+    <rect x="652" y="242" width="236" height="36" rx="16" fill="#0C3B2E"/>
+    <rect x="652" y="264" width="236" height="14" fill="#0C3B2E"/>
+    <text x="770" y="266" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Notification Service</text>
+    <text x="770" y="302" text-anchor="middle" fill="#0C3B2E" font-size="12.5" font-weight="600">Instant Alerts &amp; History</text>
+    <rect x="672" y="324" width="196" height="38" rx="10" fill="#EDF9F1" stroke="#B7DEC3"/>
+    <text x="770" y="347" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Notification DB + Redis</text>
+  </g>
+
+  <!-- 4. Payment -->
+  <g filter="url(#shadow)">
+    <rect x="952" y="242" width="236" height="136" rx="16" fill="#FFFFFF" stroke="#6D9773" stroke-width="2"/>
+    <rect x="952" y="242" width="236" height="36" rx="16" fill="#0C3B2E"/>
+    <rect x="952" y="264" width="236" height="14" fill="#0C3B2E"/>
+    <text x="1070" y="266" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">Payment Service</text>
+    <text x="1070" y="302" text-anchor="middle" fill="#0C3B2E" font-size="12.5" font-weight="600">Winner Checkout &amp; Audit</text>
+    <rect x="972" y="324" width="196" height="38" rx="10" fill="#EDF9F1" stroke="#B7DEC3"/>
+    <text x="1070" y="347" text-anchor="middle" fill="#0C3B2E" font-size="11.5" font-weight="700">Payment DB (Append-Only)</text>
+  </g>
+
+  <!-- Row 3: Async Event Flows <-> RabbitMQ -->
+  <line x1="142" y1="378" x2="142" y2="486" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <line x1="198" y1="492" x2="198" y2="386" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <text x="132" y="438" text-anchor="end" fill="#8A480D" font-size="11.5" font-weight="700">auction.created</text>
+  <text x="208" y="428" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">bid.placed</text>
+  <text x="208" y="446" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">auction.closed</text>
+
+  <line x1="436" y1="492" x2="436" y2="386" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <line x1="504" y1="378" x2="504" y2="486" stroke="#B46617" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <text x="426" y="438" text-anchor="end" fill="#8A480D" font-size="11.5" font-weight="700">auction.created</text>
+  <text x="514" y="426" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">bid.placed · bid.outbid</text>
+  <text x="514" y="445" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">ending_soon · closed</text>
+
+  <line x1="770" y1="492" x2="770" y2="386" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <text x="782" y="426" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">bid.outbid · ending_soon</text>
+  <text x="782" y="445" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">auction.closed</text>
+
+  <line x1="1070" y1="492" x2="1070" y2="386" stroke="#B46617" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <text x="1082" y="438" text-anchor="start" fill="#8A480D" font-size="11.5" font-weight="700">auction.closed</text>
+
+  <!-- Event Bus Bar -->
+  <g filter="url(#shadow)">
+    <rect x="52" y="494" width="1136" height="68" rx="16" fill="#FFF7EC" stroke="#B46617" stroke-width="2.5"/>
+    <text x="620" y="525" text-anchor="middle" fill="#8A480D" font-size="17" font-weight="800">RabbitMQ — Asynchronous Event Bus (auction.events + DLQ)</text>
+    <text x="620" y="547" text-anchor="middle" fill="#6F4416" font-size="12.5">All cross-service communication is decoupled via asynchronous domain events · Zero shared databases</text>
+  </g>
+
+  <!-- Legend -->
+  <rect x="52" y="590" width="1136" height="46" rx="12" fill="#FFFFFF" stroke="#DCECE0"/>
+  <line x1="92" y1="613" x2="142" y2="613" stroke="#0C3B2E" stroke-width="2.8" marker-end="url(#arr-sync)"/>
+  <text x="154" y="618" fill="#0C3B2E" font-size="13" font-weight="700">Synchronous (HTTP / REST)</text>
+
+  <line x1="422" y1="613" x2="472" y2="613" stroke="#B46617" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#arr-async)"/>
+  <text x="484" y="618" fill="#8A480D" font-size="13" font-weight="700">Asynchronous Events (RabbitMQ)</text>
+
+  <line x1="796" y1="613" x2="846" y2="613" stroke="#2B6CB0" stroke-width="2.6" stroke-dasharray="6 4" marker-end="url(#arr-ws)"/>
+  <text x="858" y="618" fill="#2B6CB0" font-size="13" font-weight="700">Real-Time Push (WebSockets)</text>
 </svg>

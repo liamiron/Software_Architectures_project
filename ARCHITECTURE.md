@@ -12,26 +12,7 @@ Hybrid **service-based + event-driven** architecture, partitioned by domain: 4 b
 
 ![MUNA System Architecture](docs/architecture-diagram.svg)
 
-> Additional Mermaid topology, sequence, and Kubernetes HPA diagrams live in [docs/ARCHITECTURE_DIAGRAMS.md](docs/ARCHITECTURE_DIAGRAMS.md).
-
-```mermaid
-flowchart TB
-    client["Browser"] -->|":8080 only"| gw["api-gateway"]
-    subgraph edge["Docker network: edge"]
-        gw
-        cat["catalog-service"]
-        bid["bidding-service"]
-        notif["notification-service"]
-        pay["payment-service"]
-    end
-    gw --> cat & bid & notif & pay
-    subgraph data["Docker network: data"]
-        pg[("PostgreSQL<br/>catalog_db, bidding_db,<br/>notification_db, payment_db")]
-        mq{{"RabbitMQ<br/>vhost auction<br/>auction.events + DLX"}}
-    end
-    cat & bid & notif & pay --> pg
-    cat & bid & notif & pay --> mq
-```
+> Editable Mermaid diagram lives in [docs/ARCHITECTURE_DIAGRAMS.md](docs/ARCHITECTURE_DIAGRAMS.md).
 
 ---
 
