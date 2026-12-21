@@ -1,0 +1,223 @@
+# Local self-contained infrastructure inside the art-auction Kubernetes namespace:
+# PostgreSQL 17 (4 isolated DBs), RabbitMQ 4.1 (quorum + DLQ), Redis 7.2, SeaweedFS 3.85 (S3).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: art-auction
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: TZ
+              value: UTC
+            - name: PGTZ
+              value: UTC
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: POSTGRES_SUPERUSER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: POSTGRES_SUPERUSER_PASSWORD } }
+            - name: CATALOG_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: CATALOG_DB_PASSWORD } }
+            - name: BIDDING_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: BIDDING_DB_PASSWORD } }
+            - name: NOTIFICATION_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: NOTIFICATION_DB_PASSWORD } }
+            - name: PAYMENT_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: auction-credentials, key: PAYMENT_DB_PASSWORD } }
+          volumeMounts:
+            - name: init-script
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits:   { cpu: "1000m", memory: "1Gi" }
+      volumes:
+        - name: init-script
+          configMap:
+            name: postgres-init
+            defaultMode: 0755
+        - name: pgdata
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: art-auction
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: art-auction
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      hostname: rabbitmq
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.1-management
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          env:
+            - name: TZ
+              value: UTC
+          volumeMounts:
+            - name: rabbit-cfg
+              mountPath: /etc/rabbitmq/rabbitmq.conf
+              subPath: rabbitmq.conf
+            - name: rabbit-cfg
+              mountPath: /etc/rabbitmq/definitions.json
+              subPath: definitions.json
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits:   { cpu: "1000m", memory: "1Gi" }
+      volumes:
+        - name: rabbit-cfg
+          configMap:
+            name: rabbitmq-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: art-auction
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - name: management
+      port: 15672
+      targetPort: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: art-auction
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.2-alpine
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: art-auction
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: object-storage
+  namespace: art-auction
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: object-storage
+  template:
+    metadata:
+      labels:
+        app: object-storage
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:3.85
+          args: ["server", "-s3", "-s3.port=9000", "-dir=/data", "-master.volumeSizeLimitMB=128"]
+          ports:
+            - containerPort: 9000
+          volumeMounts:
+            - name: storage-data
+              mountPath: /data
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "500m", memory: "512Mi" }
+      volumes:
+        - name: storage-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: object-storage
+  namespace: art-auction
+spec:
+  selector:
+    app: object-storage
+  ports:
+    - port: 9000
+      targetPort: 9000

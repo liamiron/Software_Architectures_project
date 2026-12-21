@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: art-auction
+  labels:
+    app.kubernetes.io/part-of: muna-art-auction
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: auction-credentials
+  namespace: art-auction
+type: Opaque
+stringData:
+  POSTGRES_SUPERUSER: postgres
+  POSTGRES_SUPERUSER_PASSWORD: postgres
+  CATALOG_DB_PASSWORD: catalog_pw
+  BIDDING_DB_PASSWORD: bidding_pw
+  NOTIFICATION_DB_PASSWORD: notification_pw
+  PAYMENT_DB_PASSWORD: payment_pw
+  MINIO_ACCESS_KEY: minioadmin
+  MINIO_SECRET_KEY: minioadmin
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: art-auction
+data:
+  01-create-service-databases.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    create_service_database() {
+      local service="$1"
+      local password="$2"
+      local role="${service}_user"
+      local db="${service}_db"
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL
+        CREATE ROLE ${role} LOGIN PASSWORD '${password}';
+        CREATE DATABASE ${db} OWNER ${role};
+        REVOKE ALL ON DATABASE ${db} FROM PUBLIC;
+        GRANT CONNECT, TEMPORARY ON DATABASE ${db} TO ${role};
+    SQL
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "${db}" <<-SQL
+        REVOKE ALL ON SCHEMA public FROM PUBLIC;
+        ALTER SCHEMA public OWNER TO ${role};
+    SQL
+    }
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL
+      REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
+      REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;
+    SQL
+    create_service_database catalog      "${CATALOG_DB_PASSWORD:-catalog_pw}"
+    create_service_database bidding      "${BIDDING_DB_PASSWORD:-bidding_pw}"
+    create_service_database notification "${NOTIFICATION_DB_PASSWORD:-notification_pw}"
+    create_service_database payment      "${PAYMENT_DB_PASSWORD:-payment_pw}"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: art-auction
+data:
+  rabbitmq.conf: |
+    loopback_users.guest = false
+    default_queue_type = quorum
+    load_definitions = /etc/rabbitmq/definitions.json
+  definitions.json: |
+    {
+      "rabbit_version": "4.1.0",
+      "users": [
+        { "name": "admin",        "password_hash": "oy0Rn5uP5Q5x/S0l22batJ829jpkwS7dn9MS50p13pfvFomO", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": ["administrator"] },
+        { "name": "catalog",      "password_hash": "snsBMz7eASaYiPyyoVcV4aZxPOyyYvPaOpILp9ZZI4xWpTPd", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+        { "name": "bidding",      "password_hash": "ZEvEI5abxHEeYH7I1iG6jNhxr/gO2MZObgDfPnAYdcYRsrQZ", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+        { "name": "notification", "password_hash": "HKlj70rEqYVaYCNtf9INLBioDCPYW1JAzrYiYCISPdLxQjib", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] },
+        { "name": "payment",      "password_hash": "5OjL+S+L+H+CMscNVoqTgWLUgzDpwbX1V1v9D6/HepHrctQM", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": [] }
+      ],
+      "vhosts": [{ "name": "auction" }],
+      "permissions": [
+        { "user": "admin",        "vhost": "auction", "configure": ".*", "write": ".*", "read": ".*" },
+        { "user": "catalog",      "vhost": "auction", "configure": "^catalog\\..*", "write": "^(auction\\.events(\\.dlx)?|catalog\\..*)$", "read": "^(auction\\.events|catalog\\..*)$" },
+        { "user": "bidding",      "vhost": "auction", "configure": "^bidding\\..*", "write": "^(auction\\.events(\\.dlx)?|bidding\\..*)$", "read": "^(auction\\.events|bidding\\..*)$" },
+        { "user": "notification", "vhost": "auction", "configure": "^notification\\..*", "write": "^(auction\\.events(\\.dlx)?|notification\\..*)$", "read": "^(auction\\.events|notification\\..*)$" },
+        { "user": "payment",      "vhost": "auction", "configure": "^payment\\..*", "write": "^(auction\\.events(\\.dlx)?|payment\\..*)$", "read": "^(auction\\.events|payment\\..*)$" }
+      ],
+      "exchanges": [
+        { "name": "auction.events",     "vhost": "auction", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+        { "name": "auction.events.dlx", "vhost": "auction", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+      ],
+      "queues": [
+        { "name": "auction.events.dlq", "vhost": "auction", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } }
+      ],
+      "bindings": [
+        { "source": "auction.events.dlx", "vhost": "auction", "destination": "auction.events.dlq", "destination_type": "queue", "routing_key": "#", "arguments": {} }
+      ]
+    }

@@ -1,0 +1,8 @@
+# High-Availability override for local multi-replica failover & elasticity demos.
+# Removes the fixed host port 8082 on bidding-service so Docker Compose can run
+# 2+ stateless bidding-service replicas behind api-gateway:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d --scale bidding-service=2
+services:
+  bidding-service:
+    ports: !reset []

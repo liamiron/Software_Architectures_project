@@ -101,6 +101,9 @@ server:
   shutdown: graceful
 
 management:
+  health:
+    redis:
+      enabled: false              # rate limiter is fail-open by design; gateway stays UP if Redis restarts
   endpoints:
     web:
       exposure:

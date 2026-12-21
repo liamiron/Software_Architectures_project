@@ -74,6 +74,22 @@ class GatewayHealthRoutingTest {
         assertThat(get("/health/unknown").statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void rejectsMalformedBearerTokensAndForwardsValidTokens() throws Exception {
+        String port = environment.getRequiredProperty("local.server.port");
+        HttpRequest badAuth = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auctions"))
+                .header("Authorization", "Bearer bad-format")
+                .GET()
+                .build();
+        assertThat(HTTP.send(badAuth, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+
+        HttpRequest goodAuth = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auctions"))
+                .header("Authorization", "Bearer muna:Maya Rivera")
+                .GET()
+                .build();
+        assertThat(HTTP.send(goodAuth, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         String port = environment.getRequiredProperty("local.server.port");
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build();

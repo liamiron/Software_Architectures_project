@@ -17,7 +17,7 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M8 | Catalog service (SeaweedFS S3, Redis cache, server-side search, watchlist) + full UI & gateway | ✅ Done |
 | M9 | Anti-sniping / soft-close countdown extension (5-second rule) | ✅ Done |
 | M10 | Collector profiles & profile switcher (persisted profiles, reload continuity) | ✅ Done |
-| M11 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
+| M11 | Kubernetes, load testing, coverage gates, final report | ✅ Done |
 
 ## M1 checklist
 
@@ -118,6 +118,14 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] MUNA `ProfileSwitcherModal` replacing manual text inputs in Catalog sidebar and Auction Room topbar, with `localStorage` reload continuity and instant auth/watchlist/WebSocket sync
 - [x] Backend Testcontainers + ArchUnit + JaCoCo (`12/12` passed, gate `>= 85%`), frontend Vitest (`3/3` passed), and live `scripts/verify-m10.ps1`
 
+## M11 checklist
+
+- [x] Local Kubernetes manifests in `k8s/` (`00-namespace-and-config.yaml`, `10-infrastructure.yaml`, `20-services.yaml` with `replicas: 2` + tight probes, `30-hpa.yaml` targeting `bidding-service` `2..10` replicas)
+- [x] Containerized k6 last-60-seconds spike test (`load-tests/last-60s-spike.js`, `scripts/run-load-test.ps1`) — live run passed all thresholds (`bid p95 = 78.89ms < 200ms`, `browse p95 = 74.01ms < 500ms`, `0.00%` 5xx)
+- [x] Live 2-replica `bidding-service` failover test (`docker-compose.ha.yml`, `scripts/verify-m11.ps1`): `SIGKILL` recovery in **`0.76s`** (`< 10s` SLO) with `0%` data loss
+- [x] Aggregated JaCoCo coverage gate (`scripts/verify-coverage.ps1`): **95.03% overall** (**100.00%** bidding, **99.20%** payment, **92.41%** notification, **89.95%** catalog)
+- [x] Final `ARCHITECTURE.md` requirement → code traceability matrix, ADRs 001–023, and updated `README.md`
+
 ## Technology register
 
 | Component | Choice (version) | Introduced | Why (short) |
@@ -131,7 +139,8 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Integration testing | Testcontainers 2.x, JUnit 5, AssertJ | M1 | Real containers, no in-memory fakes (guardrail 7) |
 | Pub/Sub + read cache | Redis 7.2 (alpine) | M4 | Stateless WebSocket fan-out across replicas; catalog cache in M8 |
 | Object storage | SeaweedFS 3.85 (S3 gateway, `io.minio:minio:8.5.17` SDK) | M8 | S3-compatible local high-res image storage (Docker Hub fallback after MinIO image deprecation) |
-| Load testing | k6 (planned) | M10 | Scriptable spike tests with p95/p99 thresholds |
+| Load testing | k6 (`grafana/k6:0.56.0` in Docker) | M11 | Scriptable last-60s spike tests with p95/p99 thresholds |
+| Orchestration | Kubernetes manifests + HPA (`autoscaling/v2`) | M11 | `replicas: 2`, `< 10s` failover probes, independent `bidding-service` scaling (`2..10`) |
 | Architecture tests | ArchUnit 1.4.0 | M2 | Layering, no-cycle, and statelessness fitness functions |
 | Coverage | JaCoCo 0.8.12 | M2 | ≥ 95 % bidding/payment, ≥ 85 % overall |
 | API Docs / Manual UI | springdoc-openapi 3.3.0 (Swagger UI) | M2 | Interactive browser testing for backend APIs |
