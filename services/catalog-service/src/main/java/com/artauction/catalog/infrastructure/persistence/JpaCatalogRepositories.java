@@ -167,8 +167,8 @@ class JpaCatalogRepositories implements
     }
 
     @Override
-    public List<UUID> findAuctionIdsByUser(String userId) {
-        return watchlistJpa.findAuctionIdsByUserId(userId);
+    public List<UUID> findActiveAuctionIdsByUser(String userId, Instant serverNowUtc) {
+        return watchlistJpa.findActiveAuctionIdsByUserId(userId, CatalogAuctionStatus.OPEN, serverNowUtc);
     }
 
     @Override

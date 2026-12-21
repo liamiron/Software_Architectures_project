@@ -7,5 +7,5 @@ import java.util.UUID;
 public interface WatchlistRepository {
     void add(String userId, UUID auctionId, Instant nowUtc);
     void remove(String userId, UUID auctionId);
-    List<UUID> findAuctionIdsByUser(String userId);
+    List<UUID> findActiveAuctionIdsByUser(String userId, Instant serverNowUtc);
 }

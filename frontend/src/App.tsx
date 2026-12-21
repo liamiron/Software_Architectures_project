@@ -89,6 +89,8 @@ export function App() {
   const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
   const [activeToast, setActiveToast] = useState<NotificationItem | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const lastScopeRef = useRef<string>('');
 
   // Debounce collector name changes so typing does not open/close WebSockets on every keystroke.
   useEffect(() => {
@@ -100,9 +102,16 @@ export function App() {
 
   // Fetch active-only, server-side searched/filtered catalog listings from catalog-service.
   const loadCatalog = useCallback(async (params: CatalogSearchParams) => {
+    const seq = ++loadSeqRef.current;
+    const scopeKey = params.watchlistUserId ? `watchlist:${params.watchlistUserId}` : 'live';
+    if (lastScopeRef.current !== scopeKey) {
+      lastScopeRef.current = scopeKey;
+      setCatalogItems([]);
+    }
     setCatalogLoading(true);
     try {
       const page = await fetchCatalogAuctions(params);
+      if (seq !== loadSeqRef.current) return;
       setCatalogItems(page.items);
       setCatalogServerTimeUtc(page.serverTimeUtc);
       setServerOffsetMs(computeServerOffsetMs(page.serverTimeUtc));
@@ -112,7 +121,9 @@ export function App() {
     } catch {
       // Keep previous list if backend is temporarily restarting.
     } finally {
-      setCatalogLoading(false);
+      if (seq === loadSeqRef.current) {
+        setCatalogLoading(false);
+      }
     }
   }, []);
 
@@ -138,14 +149,14 @@ export function App() {
       .catch(() => setActiveCatalogItem(null));
   }, [activeAuctionId, catalogItems]);
 
-  // Fetch server-side watchlist for the active collector.
+  // Fetch server-side active watchlist for the active collector (also refreshes when returning to catalog).
   useEffect(() => {
     const userId = debouncedCollectorName;
     if (!userId) return;
     fetchWatchlist(userId)
       .then(setWatchlist)
       .catch(() => {});
-  }, [debouncedCollectorName]);
+  }, [debouncedCollectorName, activeAuctionId]);
 
   // Tick catalog countdowns every second.
   useEffect(() => {
@@ -198,7 +209,7 @@ export function App() {
           if (toastTimerRef.current) {
             window.clearTimeout(toastTimerRef.current);
           }
-          toastTimerRef.current = window.setTimeout(() => setActiveToast(null), 6000);
+          toastTimerRef.current = window.setTimeout(() => setActiveToast(null), 2400);
         } catch {
           // Ignore malformed frames
         }
@@ -252,6 +263,9 @@ export function App() {
 
   const handleStateUpdated = useCallback((state: AuctionState) => {
     setServerOffsetMs(computeServerOffsetMs(state.serverTimeUtc));
+    if (state.status === 'CLOSED') {
+      setWatchlist((prev) => prev.filter((id) => id !== state.auctionId));
+    }
     setCatalogItems((prev) =>
       prev.map((item) =>
         item.auctionId === state.auctionId

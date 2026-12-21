@@ -1,5 +1,5 @@
 import { NotificationItem } from '../api';
-import { formatLocalTime } from '../time';
+import { formatLocalTime, formatMoney } from '../time';
 
 interface NotificationsOverlayProps {
   open: boolean;
@@ -18,11 +18,12 @@ function iconFor(item: NotificationItem): string {
   return item.title.toLowerCase().includes('won') ? '🏆' : '🔨';
 }
 
-function actionLabelFor(item: NotificationItem): string {
-  if (item.type === 'AUCTION_CLOSED' && item.title.toLowerCase().includes('won')) {
-    return 'Checkout ↗';
-  }
-  return 'Open Lot ↗';
+function compactToastText(item: NotificationItem): string {
+  const price = item.amount != null ? ` · ${formatMoney(item.amount)}` : '';
+  if (item.type === 'USER_OUTBID') return `Outbid${price}`;
+  if (item.type === 'AUCTION_ENDING_SOON') return `Ending soon${price}`;
+  if (item.title.toLowerCase().includes('won')) return `Auction won${price}`;
+  return `Auction closed`;
 }
 
 export function NotificationsOverlay({
@@ -38,34 +39,33 @@ export function NotificationsOverlay({
   return (
     <>
       {toast && (
-        <div className="notif-toast" role="status" aria-live="polite">
-          <div className="notif-toast-icon" aria-hidden="true">
-            {iconFor(toast)}
-          </div>
-          <div className="notif-toast-body">
-            <div className="notif-toast-title">{toast.title}</div>
-            <div className="notif-toast-msg">{toast.message}</div>
-          </div>
-          <div className="notif-toast-actions">
-            <button
-              type="button"
-              className="notif-toast-cta"
-              onClick={() => {
-                onDismissToast();
-                onSelectNotification(toast);
-              }}
-            >
-              {actionLabelFor(toast)}
-            </button>
-            <button
-              type="button"
-              className="notif-close-btn"
-              onClick={onDismissToast}
-              aria-label="Dismiss alert"
-            >
-              ×
-            </button>
-          </div>
+        <div
+          key={toast.id}
+          className={`notif-toast notif-toast--${toast.type.toLowerCase()}`}
+          role="status"
+          aria-live="polite"
+        >
+          <button
+            type="button"
+            className="notif-toast-trigger"
+            onClick={() => {
+              onDismissToast();
+              onSelectNotification(toast);
+            }}
+          >
+            <span className="notif-toast-dot" aria-hidden="true">
+              {iconFor(toast)}
+            </span>
+            <span className="notif-toast-text">{compactToastText(toast)}</span>
+          </button>
+          <button
+            type="button"
+            className="notif-toast-dismiss"
+            onClick={onDismissToast}
+            aria-label="Dismiss alert"
+          >
+            ×
+          </button>
         </div>
       )}
 

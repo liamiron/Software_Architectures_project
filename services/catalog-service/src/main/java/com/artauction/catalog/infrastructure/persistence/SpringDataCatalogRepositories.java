@@ -1,8 +1,10 @@
 package com.artauction.catalog.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.artauction.catalog.domain.CatalogAuctionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,8 +17,18 @@ interface SpringDataCatalogAuctionRepository extends JpaRepository<CatalogAuctio
 
 interface SpringDataWatchlistRepository extends JpaRepository<WatchlistItemJpaEntity, WatchlistItemJpaEntity.WatchlistId> {
 
-    @Query("SELECT w.id.auctionId FROM WatchlistItemJpaEntity w WHERE w.id.userId = :userId ORDER BY w.createdAtUtc DESC")
-    List<UUID> findAuctionIdsByUserId(@Param("userId") String userId);
+    @Query("""
+            SELECT w.id.auctionId FROM WatchlistItemJpaEntity w
+            JOIN CatalogAuctionJpaEntity a ON a.id = w.id.auctionId
+            WHERE w.id.userId = :userId
+              AND a.status = :openStatus
+              AND a.endTimeUtc > :nowUtc
+            ORDER BY w.createdAtUtc DESC
+            """)
+    List<UUID> findActiveAuctionIdsByUserId(
+            @Param("userId") String userId,
+            @Param("openStatus") CatalogAuctionStatus openStatus,
+            @Param("nowUtc") Instant nowUtc);
 }
 
 interface SpringDataCatalogOutboxRepository extends JpaRepository<CatalogOutboxJpaEntity, UUID> {

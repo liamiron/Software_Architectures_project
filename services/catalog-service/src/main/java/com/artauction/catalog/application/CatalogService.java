@@ -214,7 +214,7 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<UUID> getWatchlist(String userId) {
-        return watchlistRepository.findAuctionIdsByUser(requireUserId(userId));
+        return watchlistRepository.findActiveAuctionIdsByUser(requireUserId(userId), clock.instant());
     }
 
     @Transactional
