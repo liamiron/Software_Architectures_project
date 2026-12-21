@@ -153,4 +153,31 @@ class AuctionDomainTest {
         assertThat(published.attempts()).isEqualTo(2);
         assertThat(published.lastError()).isNull();
     }
+
+    @Test
+    void extendsEndTimeByFiveSecondsWhenValidBidArrivesInFinalFiveSeconds() {
+        Auction auction = Auction.openNew(UUID.randomUUID(), "artist-1", new BigDecimal("100"), new BigDecimal("100"), START, END);
+
+        // Bid with 10s remaining -> NO extension.
+        BidPlacedResult normal = auction.placeBid(UUID.randomUUID(), "bidder-a", new BigDecimal("110"), END.minusSeconds(10));
+        assertThat(normal.extended()).isFalse();
+        assertThat(normal.endTimeUtc()).isEqualTo(END);
+
+        // Bid with 2.5s remaining -> extends endTimeUtc to serverNowUtc + 5s.
+        Instant snipeTime = END.minusMillis(2500);
+        BidPlacedResult sniped = auction.placeBid(UUID.randomUUID(), "bidder-b", new BigDecimal("120"), snipeTime);
+        assertThat(sniped.extended()).isTrue();
+        assertThat(sniped.endTimeUtc()).isEqualTo(snipeTime.plusSeconds(5));
+        assertThat(auction.getEndTimeUtc()).isEqualTo(snipeTime.plusSeconds(5));
+
+        // Consecutive bid 1s before the new deadline -> extends again monotonically.
+        Instant secondSnipe = sniped.endTimeUtc().minusSeconds(1);
+        BidPlacedResult snipedAgain = auction.placeBid(UUID.randomUUID(), "bidder-a", new BigDecimal("130"), secondSnipe);
+        assertThat(snipedAgain.extended()).isTrue();
+        assertThat(snipedAgain.endTimeUtc()).isEqualTo(secondSnipe.plusSeconds(5));
+
+        // Bid at or after the extended deadline is still rejected.
+        assertThatThrownBy(() -> auction.placeBid(UUID.randomUUID(), "bidder-b", new BigDecimal("140"), snipedAgain.endTimeUtc()))
+                .isInstanceOf(AuctionNotOpenException.class);
+    }
 }

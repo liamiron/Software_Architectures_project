@@ -23,7 +23,8 @@ public final class BiddingEvents {
             UUID auctionId,
             String bidderId,
             BigDecimal amount,
-            Instant serverTimestampUtc) {
+            Instant serverTimestampUtc,
+            Instant endTimeUtc) {
     }
 
     public record UserOutbidEvent(

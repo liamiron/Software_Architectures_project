@@ -2,6 +2,7 @@ package com.artauction.bidding.domain;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -14,6 +15,8 @@ import java.util.UUID;
  */
 public final class Auction {
 
+    public static final Duration DEFAULT_ANTI_SNIPE_WINDOW = Duration.ofSeconds(5);
+
     private final UUID id;
     private final String artistId;
     private final BigDecimal startingPrice;
@@ -23,7 +26,7 @@ public final class Auction {
     private int bidCount;
     private AuctionStatus status;
     private final Instant startTimeUtc;
-    private final Instant endTimeUtc;
+    private Instant endTimeUtc;
     private boolean endingSoonNotified;
     private Instant closedAtUtc;
 
@@ -101,10 +104,21 @@ public final class Auction {
     }
 
     /**
-     * Validates and applies a new bid using the server-side UTC timestamp.
-     * Must be invoked inside an ACID transaction holding a row lock on this auction.
+     * Validates and applies a new bid using the server-side UTC timestamp and the default
+     * 3-second anti-sniping soft-close rule.
      */
     public BidPlacedResult placeBid(UUID bidId, String bidderId, BigDecimal amount, Instant serverNowUtc) {
+        return placeBid(bidId, bidderId, amount, serverNowUtc, DEFAULT_ANTI_SNIPE_WINDOW);
+    }
+
+    /**
+     * Validates and applies a new bid using the server-side UTC timestamp.
+     * If a valid bid is accepted with fewer than {@code antiSnipeWindow} seconds remaining,
+     * {@code endTimeUtc} is atomically extended to {@code serverNowUtc + antiSnipeWindow}.
+     * Must be invoked inside an ACID transaction holding a row lock on this auction.
+     */
+    public BidPlacedResult placeBid(
+            UUID bidId, String bidderId, BigDecimal amount, Instant serverNowUtc, Duration antiSnipeWindow) {
         Objects.requireNonNull(bidId, "bidId must not be null");
         Objects.requireNonNull(serverNowUtc, "serverNowUtc must not be null");
 
@@ -140,8 +154,17 @@ public final class Auction {
         this.currentPrice = normalizedAmount;
         this.highestBidderId = bidderId;
 
+        boolean extended = false;
+        if (antiSnipeWindow != null && antiSnipeWindow.isPositive()) {
+            Instant minimumEndUtc = serverNowUtc.plus(antiSnipeWindow);
+            if (this.endTimeUtc.isBefore(minimumEndUtc)) {
+                this.endTimeUtc = minimumEndUtc;
+                extended = true;
+            }
+        }
+
         Bid bid = new Bid(bidId, id, bidderId, normalizedAmount, this.bidCount, serverNowUtc);
-        return new BidPlacedResult(bid, previousBidder);
+        return new BidPlacedResult(bid, previousBidder, this.endTimeUtc, extended);
     }
 
     /** Marks that {@code auction.ending_soon} has been enqueued for this auction. */

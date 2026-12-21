@@ -2,6 +2,7 @@ package com.artauction.bidding.application;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import com.artauction.bidding.domain.EventSerializer;
 import com.artauction.bidding.domain.OutboxEvent;
 import com.artauction.bidding.domain.OutboxRepository;
 import com.artauction.bidding.domain.RealTimeBroadcaster;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -36,6 +38,7 @@ public class BiddingService {
     private final EventSerializer eventSerializer;
     private final RealTimeBroadcaster realTimeBroadcaster;
     private final Clock clock;
+    private final Duration antiSnipeWindow;
 
     public BiddingService(
             AuctionRepository auctionRepository,
@@ -43,13 +46,15 @@ public class BiddingService {
             OutboxRepository outboxRepository,
             EventSerializer eventSerializer,
             RealTimeBroadcaster realTimeBroadcaster,
-            Clock clock) {
+            Clock clock,
+            @Value("${bidding.anti-sniping.min-remaining-seconds:5}") long antiSnipeSeconds) {
         this.auctionRepository = auctionRepository;
         this.bidRepository = bidRepository;
         this.outboxRepository = outboxRepository;
         this.eventSerializer = eventSerializer;
         this.realTimeBroadcaster = realTimeBroadcaster;
         this.clock = clock;
+        this.antiSnipeWindow = Duration.ofSeconds(Math.max(0, antiSnipeSeconds));
     }
 
     /**
@@ -67,7 +72,7 @@ public class BiddingService {
                 .orElseThrow(() -> new AuctionNotFoundException(auctionId));
 
         Instant serverNowUtc = clock.instant();
-        BidPlacedResult result = auction.placeBid(UUID.randomUUID(), bidderId, amount, serverNowUtc);
+        BidPlacedResult result = auction.placeBid(UUID.randomUUID(), bidderId, amount, serverNowUtc, antiSnipeWindow);
 
         auctionRepository.save(auction);
         bidRepository.save(result.bid());
@@ -82,7 +87,7 @@ public class BiddingService {
     private void enqueueBidEvents(BidPlacedResult result, Instant serverNowUtc) {
         Bid bid = result.bid();
         var placedEvent = new BiddingEvents.BidPlacedEvent(
-                bid.id(), bid.auctionId(), bid.bidderId(), bid.amount(), bid.serverTimestampUtc());
+                bid.id(), bid.auctionId(), bid.bidderId(), bid.amount(), bid.serverTimestampUtc(), result.endTimeUtc());
         outboxRepository.save(OutboxEvent.pending(
                 bid.auctionId(), BiddingEvents.BID_PLACED, eventSerializer.toJson(placedEvent), serverNowUtc));
 

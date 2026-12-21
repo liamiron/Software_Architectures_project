@@ -15,8 +15,9 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M6 | Payment service (idempotent, append-only audit) + UI status | ✅ Done |
 | M7 | Notification service (< 1 s live alerts, zero-fanout broadcasts) + UI bell & toasts | ✅ Done |
 | M8 | Catalog service (SeaweedFS S3, Redis cache, server-side search, watchlist) + full UI & gateway | ✅ Done |
-| M9 | Anti-sniping / soft-close countdown extension (3-second rule) | ⏳ Planned |
-| M10 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
+| M9 | Anti-sniping / soft-close countdown extension (5-second rule) | ✅ Done |
+| M10 | Collector profiles & profile switcher (persisted profiles, reload continuity) | ⏳ Planned |
+| M11 | Kubernetes, load testing, coverage gates, final report | ⏳ Planned |
 
 ## M1 checklist
 
@@ -102,6 +103,13 @@ Rationale/ADRs: [ARCHITECTURE.md](ARCHITECTURE.md).
 - [x] `api-gateway` catalog routes, Bearer token auth filter (`Bearer muna:<userId>`), and Redis-backed sliding-window rate limiter (`X-RateLimit-*` + `429`)
 - [x] Full MUNA React UI wired to `catalog-service` (removed temporary `/dev-seed/auctions` proxy; added real image file upload in Sell Art)
 - [x] JaCoCo `>= 85%` coverage gate passing (**89.42%** line coverage, **88.08%** instruction coverage) across 11/11 tests + live `scripts/verify-m8.ps1`
+
+## M9 checklist
+
+- [x] Atomic 5-second soft-close domain rule in `Auction.placeBid`: valid bids accepted with `< 5s` remaining extend `endTimeUtc = serverNowUtc + 5s` inside `SELECT ... FOR UPDATE`
+- [x] Real-time & event propagation: `PlaceBidResponse` (`endTimeUtc`, `extended`), Redis Pub/Sub → WebSocket live countdown sync, `bid.placed` → `catalog-service` monotonic `endTimeUtc` sync, and MUNA `AuctionRoomView` extension feedback
+- [x] Unit & multi-threaded concurrency tests (`AuctionDomainTest`, `BiddingConcurrencyIntegrationTest`, `AntiSnipingAndCreatedEventIntegrationTest`) proving zero races/deadlocks with `AuctionClosingService` while passing the `>= 95%` JaCoCo gate (34/34 tests passed)
+- [x] Live end-to-end verification (`scripts/verify-m9.ps1`) against running Docker Compose stack
 
 ## Technology register
 

@@ -28,7 +28,8 @@ public final class CatalogEvents {
             UUID auctionId,
             String bidderId,
             BigDecimal amount,
-            Instant serverTimestampUtc) {
+            Instant serverTimestampUtc,
+            Instant endTimeUtc) {
     }
 
     public record AuctionClosedPayload(

@@ -138,8 +138,8 @@ class RealTimeBroadcastIntegrationTest {
                 assertThat(HTTP.send(lowReq, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(409);
                 assertThat(received.poll(300, TimeUnit.MILLISECONDS)).isNull();
 
-                // 4. Close expired auction on Replica A -> viewer on Replica B receives AUCTION_CLOSED.
-                Thread.sleep(2700);
+                // 4. Close expired auction on Replica A (after the 5s soft-close extension) -> Replica B receives AUCTION_CLOSED.
+                Thread.sleep(5300);
                 assertThat(auctionClosingService.closeExpiredAuctions()).isGreaterThanOrEqualTo(1);
 
                 String closeUpdate = received.poll(5, TimeUnit.SECONDS);

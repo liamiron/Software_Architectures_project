@@ -46,6 +46,8 @@ bidding:
   closing:
     poll-interval-ms: ${CLOSING_POLL_INTERVAL_MS:1000}
     ending-soon-window-seconds: ${ENDING_SOON_WINDOW_SECONDS:300}
+  anti-sniping:
+    min-remaining-seconds: ${ANTI_SNIPING_MIN_REMAINING_SECONDS:5}
 
 server:
   port: 8080

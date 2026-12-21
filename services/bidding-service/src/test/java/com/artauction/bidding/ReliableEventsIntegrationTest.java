@@ -106,8 +106,8 @@ class ReliableEventsIntegrationTest {
             auctionClosingService.processEndingSoon();
             outboxRelay.relayBatch();
 
-            // Wait past endTimeUtc so server-side UTC closing triggers.
-            Thread.sleep(1500);
+            // Wait past the 5s soft-close extended endTimeUtc so server-side UTC closing triggers.
+            Thread.sleep(5300);
             auctionClosingService.closeExpiredAuctions();
             outboxRelay.relayBatch();
 

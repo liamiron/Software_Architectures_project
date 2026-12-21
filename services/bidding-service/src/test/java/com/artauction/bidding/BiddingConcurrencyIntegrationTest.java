@@ -226,10 +226,19 @@ class BiddingConcurrencyIntegrationTest {
         }
 
         assertThat(unexpectedErrors).isEmpty();
-        assertThat(expiredRejections.get()).isGreaterThan(0);
 
+        Auction finalState = biddingService.getAuction(auctionId);
         List<Bid> history = biddingService.getBidHistory(auctionId);
         assertThat(history).isNotEmpty();
-        assertThat(history).allSatisfy(bid -> assertThat(bid.serverTimestampUtc()).isBefore(endTimeUtc));
+        // Anti-sniping (M9): last-second valid bids extend endTimeUtc to at least serverTimestampUtc + 3s.
+        assertThat(finalState.getEndTimeUtc()).isAfter(endTimeUtc);
+        assertThat(history).allSatisfy(bid -> assertThat(bid.serverTimestampUtc()).isBefore(finalState.getEndTimeUtc()));
+
+        // Wait until the extended deadline actually passes -> any subsequent bid MUST be rejected as AUCTION_EXPIRED.
+        long remainingMs = Math.max(0L, finalState.getEndTimeUtc().toEpochMilli() - Instant.now().toEpochMilli()) + 150L;
+        Thread.sleep(remainingMs);
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
+                biddingService.placeBid(auctionId, "late-bidder", new BigDecimal("999.00"))))
+                .isInstanceOf(AuctionNotOpenException.class);
     }
 }

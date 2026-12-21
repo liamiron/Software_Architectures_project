@@ -23,6 +23,8 @@ export interface BidRecord {
 
 export interface PlaceBidResponse extends BidRecord {
   previousBidderId: string | null;
+  endTimeUtc?: string;
+  extended?: boolean;
 }
 
 export interface AuctionRealtimeUpdate {

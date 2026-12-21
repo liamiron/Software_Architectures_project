@@ -261,6 +261,7 @@ export function App() {
               highestBidderId: state.highestBidderId,
               bidCount: state.bidCount,
               status: state.status,
+              endTimeUtc: state.endTimeUtc,
             }
           : item,
       ),

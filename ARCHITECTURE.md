@@ -344,3 +344,26 @@ data store and to the broker. No business logic (by design — see the lean plan
 * *Context:* Client-side filtering breaks down when many open auctions exist (only a page is shown in the UI) and caused an initial-load flash of closed lots.
 * *Decision:* Execute active-only filtering (`status = 'OPEN' AND end_time_utc > serverNowUtc`), keyword search (`q`), style/price/closing-time/watchlist filters, and pagination in PostgreSQL inside `catalog-service`, cached in Redis under a monotonic version key (`catalog:cache:version`) incremented in O(1) on every `auction.created`, `bid.placed`, or `auction.closed`.
 * *Trade-off:* Any bid or close invalidates cached catalog pages globally (simple O(1) `INCR` with no stale prices), while browsing between updates stays `< 50ms` (far below the `< 500ms` SLO).
+
+
+---
+
+## Milestone 9 — Anti-Sniping / Soft-Close Countdown Extension (5-Second Rule)
+
+### Atomic Server-UTC Soft-Close Behavior
+
+* **Domain Rule ([Auction.java](services/bidding-service/src/main/java/com/artauction/bidding/domain/Auction.java)):** Inside `placeBid`, after acquiring `SELECT ... FOR UPDATE` on the auction row and capturing `serverNowUtc`, if a valid bid arrives with `endTimeUtc < serverNowUtc + 5s` (configurable via `bidding.anti-sniping.min-remaining-seconds`), `endTimeUtc` is atomically extended to `serverNowUtc + 5s` inside the same ACID transaction.
+* **Cross-Replica & Cross-Service Propagation:**
+  * [PlaceBidResponse.java](services/bidding-service/src/main/java/com/artauction/bidding/api/PlaceBidResponse.java) returns `endTimeUtc` and `extended`.
+  * [BiddingService.java](services/bidding-service/src/main/java/com/artauction/bidding/application/BiddingService.java) broadcasts the updated `endTimeUtc` over Redis Pub/Sub → WebSocket (`BID_PLACED`) and includes `endTimeUtc` in the `bid.placed` outbox event so [CatalogAuction.java](services/catalog-service/src/main/java/com/artauction/catalog/domain/CatalogAuction.java) updates its countdown monotonically.
+  * [AuctionRoomView.tsx](frontend/src/components/AuctionRoomView.tsx) updates all viewers' countdowns immediately to 5 seconds remaining and displays a live extension confirmation.
+* **Tests & Verification:**
+  * [AuctionDomainTest.java](services/bidding-service/src/test/java/com/artauction/bidding/domain/AuctionDomainTest.java), [BiddingConcurrencyIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/BiddingConcurrencyIntegrationTest.java), & [AntiSnipingAndCreatedEventIntegrationTest.java](services/bidding-service/src/test/java/com/artauction/bidding/AntiSnipingAndCreatedEventIntegrationTest.java) — **34/34 tests passed**, maintaining `>= 95%` JaCoCo line coverage.
+  * [verify-m9.ps1](scripts/verify-m9.ps1) proves live early bid (`extended=false`) → last-3-second bid (`extended=true`) → stays `OPEN` past original deadline → closes cleanly after extended deadline.
+
+### ADR (Milestone 9)
+
+**ADR-020: Atomic In-Transaction Soft-Close Extension Inside `SELECT ... FOR UPDATE`**
+* *Context:* Last-second bids ("sniping") can leave rival collectors zero reaction time; extending the deadline in a separate transaction or background job would race with `AuctionClosingService`.
+* *Decision:* Mutate `endTimeUtc = serverNowUtc + 5s` inside the same `SELECT ... FOR UPDATE` row-locked transaction as bid acceptance, while `AuctionClosingService` uses `FOR UPDATE SKIP LOCKED` on expired rows.
+* *Trade-off:* Auctions with fierce last-second duels can stay open a few seconds past their original scheduled end time, in exchange for guaranteed fairness, strict UTC consistency, and zero race conditions or deadlocks with the closing scheduler.

@@ -194,7 +194,7 @@ public class CatalogService {
     public void handleBidPlaced(BidPlacedPayload event) {
         Objects.requireNonNull(event, "event must not be null");
         auctionRepository.findById(event.auctionId()).ifPresent(auction -> {
-            if (auction.applyBidPlaced(event.bidderId(), event.amount())) {
+            if (auction.applyBidPlaced(event.bidderId(), event.amount(), event.endTimeUtc())) {
                 auctionRepository.save(auction);
                 evictCacheAfterCommit();
             }

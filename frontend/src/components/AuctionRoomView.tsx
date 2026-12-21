@@ -87,6 +87,15 @@ export function AuctionRoomView({
 
         setAuction((prev) => {
           if (!prev) return prev;
+          const extended =
+            update.type === 'BID_PLACED' &&
+            new Date(update.endTimeUtc).getTime() > new Date(prev.endTimeUtc).getTime();
+          if (extended) {
+            setFeedback({
+              kind: 'success',
+              text: `Last-second bid by ${update.highestBidderId} — clock extended to 5s remaining.`,
+            });
+          }
           const next: AuctionState = {
             ...prev,
             currentPrice: update.currentPrice,
@@ -156,7 +165,9 @@ export function AuctionRoomView({
       const res = await placeBid(lot.auctionId, bidder, amount);
       setFeedback({
         kind: 'success',
-        text: `Bid #${res.sequenceNumber} confirmed for ${formatMoney(res.amount)} (${bidder}).`,
+        text: res.extended
+          ? `Bid #${res.sequenceNumber} confirmed for ${formatMoney(res.amount)} — clock extended to 5s remaining.`
+          : `Bid #${res.sequenceNumber} confirmed for ${formatMoney(res.amount)} (${bidder}).`,
       });
     } catch (err) {
       const msg = err instanceof ApiError ? `${err.code}: ${err.message}` : 'Bid failed.';

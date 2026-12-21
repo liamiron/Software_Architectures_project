@@ -27,7 +27,8 @@ flowchart LR
     M6 --> M9["M9 Anti-sniping (3s soft-close)"]
     M7 --> M9
     M8 --> M9
-    M9 --> M10["M10 K8s, load test, final report"]
+    M9 --> M10["M10 Collector Profiles & Switcher"]
+    M10 --> M11["M11 K8s, load test, final report"]
 ```
 
 | # | Milestone | Infra introduced | Main characteristics proven |
@@ -40,8 +41,9 @@ flowchart LR
 | M6 | Payment service + UI status | Mock payment provider | Idempotency, auditability (≥ 95 %) |
 | M7 | Notification service + UI alerts | – (reuses Redis Pub/Sub) | Async alerts < 1 s, zero broadcast write amplification |
 | M8 | Catalog service + full UI & gateway | Object storage (MinIO), Redis cache | Scalability, browsing < 500 ms, auth & rate limiting |
-| M9 | Anti-sniping / Soft-close (3s rule) | – | Fair last-second bidding, UTC atomicity, live countdown sync |
-| M10 | Kubernetes, load testing, final report | k6, local K8s | Elasticity (HPA), failover < 10 s, coverage gates |
+| M9 | Anti-sniping / Soft-close (5s rule) | – | Fair last-second bidding, UTC atomicity, live countdown sync |
+| M10 | Collector Profiles & Switcher | – | Persisted user profiles, frictionless identity switching, session continuity |
+| M11 | Kubernetes, load testing, final report | k6, local K8s | Elasticity (HPA), failover < 10 s, coverage gates |
 
 ---
 
@@ -126,24 +128,34 @@ flowchart LR
 | 8.4 | Watchlist endpoints; tests, ArchUnit, coverage |
 | 8.5 | Full React UI (browse/filter catalog, artwork upload, watchlist) + gateway simple token auth & Redis rate limiter |
 
-## M9 — Anti-Sniping / Soft-Close Countdown Extension (3-Second Rule)
+## M9 — Anti-Sniping / Soft-Close Countdown Extension (5-Second Rule)
 
-**Goal:** ensure fair last-second bidding by guaranteeing at least 3 seconds remain on the auction clock whenever a valid bid is accepted in the final 3 seconds.
+**Goal:** ensure fair last-second bidding by guaranteeing at least 5 seconds remain on the auction clock whenever a valid bid is accepted in the final 5 seconds.
 
 | Stage | Work |
 |---|---|
-| 9.1 | Domain rule in `bidding-service` (`Auction.placeBid`): if a valid bid is accepted with `endTimeUtc - serverNowUtc < 3s` (configurable minimum window), atomically extend `endTimeUtc = serverNowUtc + 3s` inside the existing `SELECT ... FOR UPDATE` transaction |
+| 9.1 | Domain rule in `bidding-service` (`Auction.placeBid`): if a valid bid is accepted with `endTimeUtc - serverNowUtc < 5s` (configurable minimum window), atomically extend `endTimeUtc = serverNowUtc + 5s` inside the existing `SELECT ... FOR UPDATE` transaction |
 | 9.2 | Real-time & event propagation: broadcast updated `endTimeUtc` over Redis Pub/Sub → WebSocket (`BID_PLACED`), publish `auction.extended` (or include `endTimeUtc` in `bid.placed`) so `catalog-service` stays in sync, and reflect the live extension cleanly in the MUNA countdown UI |
 | 9.3 | Unit & concurrency tests: prove simultaneous last-3-second bids extend `endTimeUtc` atomically without racing or deadlocking with `AuctionClosingService`, while maintaining `>= 95 %` JaCoCo coverage |
 
-## M10 — Kubernetes, Load Testing & Final Report
+## M10 — Collector Profiles & Profile Switcher
+
+**Goal:** replace manual free-text username editing with persisted collector profiles so users can switch between existing profiles or create a new one (username only) and stay on their last selected profile across page refreshes.
 
 | Stage | Work |
 |---|---|
-| 10.1 | `k8s/` manifests: Deployments (≥ 2 replicas), probes, Services, HPA for `bidding-service` |
-| 10.2 | k6 last-60-seconds spike test (2,000 users, 500 bids/s) with p95/p99 thresholds |
-| 10.3 | Aggregated coverage gate (`>= 85 %` overall), failover demo (`< 10 s`) |
-| 10.4 | Final `ARCHITECTURE.md`: requirement → code mapping, all ADRs |
+| 10.1 | Backend persistence (inside `catalog-service` / `catalog_db` to preserve the strict 4-service topology): Flyway migration for `collector_profiles` table (`id`, `display_name UNIQUE`, `created_at_utc`), seeded with default demo profiles (e.g., `Maya Rivera`, `Daniel Cohen`, `Elena Rostova`), plus `GET /api/profiles` and `POST /api/profiles` routed via `api-gateway` |
+| 10.2 | MUNA UI Profile Switcher: replace the editable name text input with a clean profile pill/button opening a modal/popover to pick any persisted profile or create a new profile (username only, saved to the backend) |
+| 10.3 | Refresh continuity & token sync: remember the last selected profile across page reloads (`localStorage`), automatically switch the `Bearer muna:<profile>` header, watchlist, and `/ws/notifications/{userId}` subscription on profile change, plus backend & frontend tests |
+
+## M11 — Kubernetes, Load Testing & Final Report
+
+| Stage | Work |
+|---|---|
+| 11.1 | `k8s/` manifests: Deployments (≥ 2 replicas), probes, Services, HPA for `bidding-service` |
+| 11.2 | k6 last-60-seconds spike test (2,000 users, 500 bids/s) with p95/p99 thresholds |
+| 11.3 | Aggregated coverage gate (`>= 85 %` overall), failover demo (`< 10 s`) |
+| 11.4 | Final `ARCHITECTURE.md`: requirement → code mapping, all ADRs |
 
 ---
 

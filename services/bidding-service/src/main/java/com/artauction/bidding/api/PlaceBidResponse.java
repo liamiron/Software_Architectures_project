@@ -13,7 +13,9 @@ public record PlaceBidResponse(
         BigDecimal amount,
         long sequenceNumber,
         Instant serverTimestampUtc,
-        String previousBidderId) {
+        String previousBidderId,
+        Instant endTimeUtc,
+        boolean extended) {
 
     static PlaceBidResponse from(BidPlacedResult result) {
         return new PlaceBidResponse(
@@ -23,6 +25,8 @@ public record PlaceBidResponse(
                 result.bid().amount(),
                 result.bid().sequenceNumber(),
                 result.bid().serverTimestampUtc(),
-                result.previousBidderId());
+                result.previousBidderId(),
+                result.endTimeUtc(),
+                result.extended());
     }
 }

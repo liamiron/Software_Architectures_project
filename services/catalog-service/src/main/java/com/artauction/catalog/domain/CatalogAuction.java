@@ -20,7 +20,7 @@ public class CatalogAuction {
     private int bidCount;
     private CatalogAuctionStatus status;
     private final Instant startTimeUtc;
-    private final Instant endTimeUtc;
+    private Instant endTimeUtc;
     private final Instant createdAtUtc;
 
     public CatalogAuction(
@@ -72,19 +72,24 @@ public class CatalogAuction {
                 startTimeUtc, endTimeUtc, nowUtc);
     }
 
-    /** Applies an asynchronous {@code bid.placed} event monotonically so out-of-order replays never regress price. */
-    public boolean applyBidPlaced(String bidderId, BigDecimal amount) {
+    /** Applies an asynchronous {@code bid.placed} event monotonically (including 3s soft-close extensions). */
+    public boolean applyBidPlaced(String bidderId, BigDecimal amount, Instant updatedEndTimeUtc) {
         BigDecimal normalized = normalizePositive(amount, "amount");
         if (this.status == CatalogAuctionStatus.CLOSED) {
             return false;
         }
+        boolean changed = false;
         if (this.bidCount == 0 || normalized.compareTo(this.currentPrice) > 0) {
             this.currentPrice = normalized;
             this.highestBidderId = bidderId;
             this.bidCount += 1;
-            return true;
+            changed = true;
         }
-        return false;
+        if (updatedEndTimeUtc != null && updatedEndTimeUtc.isAfter(this.endTimeUtc)) {
+            this.endTimeUtc = updatedEndTimeUtc;
+            changed = true;
+        }
+        return changed;
     }
 
     /** Applies an asynchronous {@code auction.closed} event idempotently. */

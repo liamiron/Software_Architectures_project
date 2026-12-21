@@ -115,7 +115,8 @@ class CatalogIntegrationTest extends AbstractCatalogIntegrationTest {
 
             // 5. Publish bid.placed -> updates currentPrice and invalidates Redis cache
             publishEvent(CatalogEvents.BID_PLACED, new BidPlacedPayload(
-                    UUID.randomUUID(), UUID.fromString(auctionId), "Maya Rivera", new BigDecimal("525.00"), Instant.now()));
+                    UUID.randomUUID(), UUID.fromString(auctionId), "Maya Rivera", new BigDecimal("525.00"),
+                    Instant.now(), now.plusSeconds(905)));
 
             waitUntil(() -> {
                 try {
